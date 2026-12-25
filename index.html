@@ -1261,5 +1261,45 @@ function frame(ts){
   $('tap').onclick=()=>{A.init();A.fx('intro');toMenu()};
   requestAnimationFrame(frame)})();
 </script>
+<!-- TURBO PİST DÜZELTME: bu bloğun tamamını oyunun kodunda </body> satırının hemen üstüne yapıştır -->
+<style>
+#menu .card{position:relative;padding:16px 12px 12px;border-radius:24px 24px 18px 18px;border-color:#ffffff1f;background:linear-gradient(180deg,rgba(24,31,58,.95),rgba(7,10,20,.97))}
+#menu .card::before{content:'';position:absolute;top:7px;left:50%;transform:translateX(-50%);width:96px;height:3px;background:repeating-linear-gradient(90deg,var(--a) 0 18px,transparent 18px 26px)}
+#menu .opts{padding-top:4px}
+#menu .row{margin-bottom:8px}
+#menu .row>label{width:46px;font-size:13px;opacity:1;color:#aab4d4}
+#menu .big>label{display:none}
+#menu .seg{gap:3px;padding:3px;border-radius:14px;background:#0007}
+#menu .seg button{padding:9px 2px;border:0;border-radius:11px;background:transparent;color:#cdd3e8}
+#menu .seg button.sel{background:linear-gradient(180deg,#ffd45c,#ff9d00);color:#1c0e00;box-shadow:inset 0 -3px 0 #b85a00}
+#menu .big .seg{gap:7px;padding:0;background:none}
+#menu .big .seg button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px;background:#ffffff10;box-shadow:inset 0 0 0 1px #ffffff18}
+#menu .big .seg button.sel{background:linear-gradient(180deg,#ffd45c,#ff9d00);box-shadow:inset 0 -3px 0 #b85a00}
+#menu i{font-style:normal;font-size:22px;line-height:1}
+#menu [data-o=vehicle] button::before{content:'';width:64px;height:34px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 34'><path fill='%231668ff' d='M4 7q0-5 5-5h36q5 0 8 5l7 10v10H4z'/><path fill='%23fff' d='M9 7h11v8H9zM23 7h11v8H23zM37 7h9l6 8H37z'/><g fill='%23111' stroke='%23fff' stroke-width='2'><circle cx='17' cy='27' r='6'/><circle cx='47' cy='27' r='6'/></g></svg>") center/contain no-repeat}
+#menu [data-o=vehicle] [data-v=bus]::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 34'><rect x='2' y='2' width='60' height='25' rx='5' fill='%23e31b23'/><path fill='%23fff' d='M7 7h10v9H7zM20 7h10v9H20zM33 7h10v9H33zM46 7h11v9H46z'/><g fill='%23111' stroke='%23fff' stroke-width='2'><circle cx='17' cy='27' r='6'/><circle cx='47' cy='27' r='6'/></g></svg>")}
+#nick{border-radius:13px;background:#0007;padding:9px 12px}
+#menu .go{position:relative;overflow:hidden;font-size:26px;padding:15px;border-radius:16px}
+#menu .go::after{content:'';position:absolute;top:0;bottom:0;right:0;width:64px;background:repeating-conic-gradient(#fff6 0 25%,transparent 0 50%) 0 0/16px 16px;-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000)}
+#menu button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+<script>
+{
+/* Ters yazı düzeltmesi: araç kaplamaları doğru yönde */
+const kaplama=d=>{const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{buf,n:d.length/5}};
+const KOSE=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
+const yan=(x,ust,z)=>()=>kaplama([-1,1].flatMap(s=>KOSE.flatMap(([u,v])=>[s*x,v?.42:ust,s*z*(1-2*u),u,v])));
+const on=(w,alt,ust,z)=>()=>kaplama(KOSE.flatMap(([u,v])=>[(2*u-1)*w,v?alt:ust,z,u,v]));
+makeDolmusDecalMesh=yan(1.072,2.18,2.05);
+makeBusDecalMesh=yan(1.15,2.52,2.48);
+makeDolmusBadgeMesh=on(.45,1.96,2.18,2.27);
+makeBusFrontMesh=on(.94,2.04,2.38,2.67);
+
+/* Menü: büyük mod ve araç kartları */
+const modlar=[['🏙️','Şehir'],['🏁','Yarış'],['⏱️','Zaman'],['🛣️','Serbest']];
+[...document.querySelector('[data-o=mode]').children].forEach((b,i)=>b.innerHTML='<i>'+modlar[i][0]+'</i>'+modlar[i][1]);
+for(const k of['mode','vehicle'])document.querySelector('[data-o='+k+']').parentNode.classList.add('big');
+}
+</script>
 </body>
 </html>
