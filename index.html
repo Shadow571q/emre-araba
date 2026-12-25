@@ -1301,5 +1301,90 @@ const modlar=[['🏙️','Şehir'],['🏁','Yarış'],['⏱️','Zaman'],['🛣�
 for(const k of['mode','vehicle'])document.querySelector('[data-o='+k+']').parentNode.classList.add('big');
 }
 </script>
+
+<style>
+canvas#gl{filter:saturate(1.16) contrast(1.05)}
+#hud::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 58%,#0007)}
+#hiz{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:repeating-conic-gradient(at 50% 45%,transparent 0 5deg,#fff8 5.4deg,transparent 6deg 13deg);-webkit-mask:radial-gradient(circle at 50% 45%,transparent 32%,#000 78%);mask:radial-gradient(circle at 50% 45%,transparent 32%,#000 78%)}
+#hiz.on{opacity:.6}
+#info{padding:8px 14px;border-radius:14px;border-left:4px solid var(--a);background:linear-gradient(100deg,#0d1330d0,#0d133040)}
+#map{border:2px solid #ffb400aa;box-shadow:0 6px 18px #0008}
+#speed{filter:drop-shadow(0 0 10px #ffb40066)}
+#tools button,#emo button{border:1px solid #fff3;box-shadow:0 4px 12px #0006}
+.k{background:radial-gradient(circle at 35% 28%,#46528acc,#0a0e1ccc);box-shadow:0 6px 16px #0008,inset 0 2px 0 #fff4}
+.k.p{background:radial-gradient(circle at 35% 28%,#ffe58f,#ff8a00)}
+#msg{text-shadow:0 4px 0 #7a2400,0 0 24px #000}
+.modal{backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.modal .card{animation:gel .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes gel{from{transform:scale(.85);opacity:0}}
+#brand span{font-size:36px;filter:drop-shadow(0 3px 0 #7a2400)}
+</style>
+<script>
+{
+const GURULTU=`float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+`;
+/* Işık, parlama ve zemin dokusu */
+Object.assign(LIT,prog(`attribute vec3 p,n;attribute vec4 c;uniform mat4 uVP,uM;varying vec3 vW,vN;varying vec4 vC;
+void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM[0].xyz,uM[1].xyz,uM[2].xyz)*n;vC=c;gl_Position=uVP*w;}`,
+`uniform vec3 uCam,uSun,uSunC,uAmb,uFog,uHP,uHD;uniform float uFogD,uHead,uSpec;varying vec3 vW,vN;varying vec4 vC;
+`+GURULTU+`void main(){vec3 N=normalize(vN),V=uCam-vW;float d=length(V);V/=d;if(dot(N,V)<0.)N=-N;
+vec3 b=vC.rgb;
+if(abs(N.y)>.9&&vW.y<.12){float k=clamp(1.-d/70.,0.,1.);b*=.9+.2*n2(vW.xz*.18)+(h(floor(vW.xz*7.))-.5)*.16*k;}
+vec3 amb=uAmb*mix(vec3(.74,.66,.58),vec3(1.02,1.07,1.17),N.y*.5+.5);
+vec3 col=b*(amb+uSunC*max(dot(N,uSun),0.)*1.08);
+float s=max(dot(reflect(-uSun,N),V),0.);
+col+=uSunC*(pow(s,48.)*uSpec*1.5+pow(s,8.)*uSpec*.2);
+col+=uFog*pow(1.-max(dot(N,V),0.),3.)*uSpec*.7;
+if(abs(N.y)<.5)col*=.76+.24*clamp(vW.y/2.2,0.,1.);
+if(uHead>.5){vec3 L=vW-uHP;float ld=length(L);L/=ld;float att=smoothstep(.78,.96,dot(L,uHD))*clamp(1.-ld/75.,0.,1.);col+=(vC.rgb*1.6+.02)*vec3(1.,.93,.75)*att;}
+col=mix(col,vC.rgb*1.12,vC.a);
+gl_FragColor=vec4(mix(col,uFog,1.-exp(-d*d*uFogD*uFogD)),1.);}`));
+/* Gökyüzü: katmanlı bulutlar, güneş halesi, yanıp sönen yıldızlar */
+Object.assign(SKY,prog(`attribute vec2 p;uniform vec3 uF,uR,uU;uniform vec2 uOff;varying vec3 vD;
+void main(){vec2 q=p-uOff;vD=uF+uR*q.x+uU*q.y;gl_Position=vec4(p,.999,1.);}`,
+`uniform vec3 uTop,uHor,uSun,uDisk;uniform float uStar,uTime;varying vec3 vD;
+`+GURULTU+`float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p*=2.1;a*=.5;}return v;}
+void main(){vec3 d=normalize(vD);float y=max(d.y,0.);vec3 c=mix(uHor,uTop,pow(y,.48));
+float s=max(dot(d,uSun),0.);c+=uDisk*(smoothstep(.9988,.9993,s)+pow(s,180.)*.5+pow(s,8.)*.18*(1.-y));
+if(d.y>.01){float f=fbm(d.xz/(d.y+.16)*1.3+vec2(uTime*.012,uTime*.004));
+float m=smoothstep(.48,.76,f)*smoothstep(.01,.16,d.y);
+vec3 bulut=(mix(uHor,vec3(1.),.8-uStar*.72)+uDisk*pow(s,6.)*.3)*(1.-.2*smoothstep(.6,.9,f));
+float r=h(floor(d.xz/(d.y+.3)*190.));
+c+=uStar*step(.994,r)*(.6+.4*sin(uTime*3.+r*900.))*smoothstep(.03,.2,d.y);
+c=mix(c,bulut,m*.9);}
+gl_FragColor=vec4(c,1.);}`));
+/* Araç detayları: çamurluk, ızgara, plaka, tepe lambaları */
+const detay=(x,on,arka,tavan)=>{const m=new MB(),dk=0x101218,krom=0xd9dee8,sari=0xffa21a;
+  for(const s of[-x,x]){for(const z of[1.45,-1.42])for(let i=0;i<9;i++){const P=(j,r)=>[s,.43+Math.sin(j/9*Math.PI)*r,z+Math.cos(j/9*Math.PI)*r];m.quad(P(i,.46),P(i,.58),P(i+1,.58),P(i+1,.46),dk)}
+    m.box(s,.38,0,.05,.1,1.8,krom);m.box(s*.7,tavan,on-.25,.16,.09,.1,sari,1)}
+  m.box(0,.76,on,.9,.24,.05,dk);for(let i=0;i<3;i++)m.box(0,.69+i*.07,on+.03,.84,.025,.03,krom);
+  for(const z of[on+.15,arka-.15]){m.box(0,.45,z,.62,.17,.03,0xffffff,.5);m.box(-.27,.45,z+(z>0?.01:-.01),.07,.17,.02,0x1668ff,.5)}
+  m.box(0,1.3,arka,1.96,.07,.03,krom);m.box(0,.95,arka,.03,.66,.02,dk);
+  for(const s of[-.14,.14])m.box(s,1.1,arka-.02,.14,.04,.03,krom);
+  for(const s of[-.88,.88]){m.box(s,1,arka,.14,.24,.03,sari,.7);m.box(s,.76,on+.02,.1,.16,.04,sari,.8)}
+  return m.build()};
+const dolmusD=detay(1.09,2.34,-2.33,2.22),busD=detay(1.17,2.72,-2.72,2.52);
+/* Kaldırım ağaçları */
+let agac=null;const sehir=buildCity;
+buildCity=function(){sehir();if(agac)gl.deleteBuffer(agac.buf);const m=new MB();
+  for(const b of city.blocks){if(b.type!=='build')continue;
+    for(let k=11;k<=53;k+=14)for(const[x,z]of[[b.x0+2.6,b.z0+k],[b.x0+BL-2.6,b.z0+k],[b.x0+k,b.z0+2.6],[b.x0+k,b.z0+BL-2.6]]){
+      m.box(x,.2,z,1,.3,1,0x8d93a3);m.cone(x,0,z,.2,.15,1.5,5,0x6b4423);
+      const pembe=k===25;m.cone(x,1.3,z,.6,1.3,.9,7,pembe?0xd95b93:0x2f8a45);m.cone(x,2.2,z,1.3,.15,1.2,7,pembe?0xf58ab8:0x55b84e);
+      const key2=cellKey(x,z);if(!city.solids.has(key2))city.solids.set(key2,[]);city.solids.get(key2).push({x0:x-.4,x1:x+.4,z0:z-.4,z1:z+.4,h:2.9})}}
+  agac=m.build()};
+const ciz=draw;let kaydir=0;
+draw=function(mesh,M,spec){
+  if(kaydir&&(mesh===tailOn||mesh===tailOff))M=mul(M,model(0,0,kaydir));
+  kaydir=0;ciz(mesh,M,spec);
+  if(mesh===dolmusMesh){ciz(dolmusD,M,.6);kaydir=-.12}
+  else if(mesh===busMesh){ciz(busD,M,.6);kaydir=-.5}
+  else if(mesh===world&&city&&agac)ciz(agac,M)};
+/* Nitroda hız çizgileri */
+const hiz=document.createElement('div');hiz.id='hiz';$('hud').prepend(hiz);
+(function f(){requestAnimationFrame(f);hiz.classList.toggle('on',state==='race'&&!!me&&!!me.boost)})();
+}
+</script>
 </body>
 </html>
