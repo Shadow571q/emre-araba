@@ -431,7 +431,8 @@ const shadow=(()=>{const d=[],n=20;for(let i=0;i<n;i++){const A=i/n*6.2832,B=(i+
 /* ---------- pist ve dünya ---------- */
 const TRACKS=[
   [[0,0],[0,130],[25,215],[100,255],[190,230],[220,155],[165,95],[180,25],[265,-15],[275,-120],[190,-190],[85,-160],[15,-105]],
-  [[0,0],[0,110],[-45,185],[-20,265],[65,285],[115,225],[105,150],[165,110],[235,165],[310,135],[315,45],[235,5],[245,-65],[310,-120],[270,-200],[170,-195],[125,-120],[55,-140],[5,-90]]
+  [[0,0],[0,110],[-45,185],[-20,265],[65,285],[115,225],[105,150],[165,110],[235,165],[310,135],[315,45],[235,5],[245,-65],[310,-120],[270,-200],[170,-195],[125,-120],[55,-140],[5,-90]],
+  [[0,0],[0,120],[40,190],[130,200],[170,140],[130,80],[170,20],[260,40],[320,-20],[290,-110],[200,-120],[150,-70],[80,-110],[10,-80]]
 ];
 const HW=8.5,WALL=13.5,N=900;
 let T=null,world=null,signs=[],seed=7;
@@ -467,7 +468,7 @@ function buildWorld(id){
   dropWorld();seed=7+id*31;T=sampleTrack(TRACKS[id]);const S=T.S,m=new MB();
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of S){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z)}
   const cx=(x0+x1)/2,cz=(z0+z1)/2;T.box=[x0,x1,z0,z1];
-  const G=48;for(let i=-20;i<20;i++)for(let j=-20;j<20;j++){const x=cx+i*G,z=cz+j*G;m.quad([x,-.15,z],[x+G,-.15,z],[x+G,-.15,z+G],[x,-.15,z+G],(i+j)&1?0x3f8f3a:0x479c40)}
+  const G=48;for(let i=-20;i<20;i++)for(let j=-20;j<20;j++){const x=cx+i*G,z=cz+j*G;m.quad([x,-.15,z],[x+G,-.15,z],[x+G,-.15,z+G],[x,-.15,z+G],O.mode==='time'?((i+j)&1?0xb58a58:0xa98052):(i+j)&1?0x3f8f3a:0x479c40)}
   for(let i=0;i<N;i+=2){
     const j=i+2,q=(a,b,y,c,em)=>m.quad(at(i,a,y),at(i,b,y),at(j,b,y),at(j,a,y),c,em);
     q(-HW,HW,0,(i>>5)&1?0x3b3e46:0x41444d);
@@ -563,7 +564,7 @@ const O={mode:'city',vehicle:'minibus',track:0,sky:0,laps:3,diff:0,color:0,auto:
 let state='load',cars=[],me=null,raceT=0,countT=0,countN=0,lapStart=0,bestLap=null,camMode=0,camYaw=0,camPos=null,orbit=0,orbitPitch=0,shake=0,clock=0,finT=0,msgT=0,driftPts=0,driftTotal=0,driftShow=0,finishCount=0;
 const CAMS=['Takip kamerası','Uzak takip','Kaput kamerası','Şoför koltuğu','Kuş bakışı','TV kamerası'];
 const key={};
-const bestKey=()=>'emre_turbo_tur_'+O.track;
+const bestKey=()=>'emre_turbo_tur_'+trackId();
 const loadBest=()=>{try{const v=parseFloat(localStorage.getItem(bestKey()));return v>0?v:null}catch(e){return null}};
 const fmt=t=>{if(t==null)return'--:--.--';const m=t/60|0,s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 function msg(t,d=1.6){$('msg').textContent=t;msgT=d}
@@ -573,8 +574,8 @@ function newCar(i,color,lat,player){
 function setup(){
   loadWorld();remoteMap.clear();remotes=[];traffic=[];target=null;score=0;myEmoT=0;
   const solo=O.mode!=='race';
-  cars=[];me=newCar(solo?0:3,O.color,solo?0:3.6,true);cars.push(me);
-  if(!solo){const cols=[0,1,2,3,4,5].filter(c=>c!==O.color);for(let i=0;i<3;i++)cars.push(newCar(i,cols[i],i&1?3.6:-3.6,false))}
+  cars=[];me=newCar(solo?0:5,O.color,solo?0:3.6,true);cars.push(me);
+  if(!solo){const cols=[0,1,2,3,4,5].filter(c=>c!==O.color);for(let i=0;i<5;i++)cars.push(newCar(i,cols[i],i&1?3.6:-3.6,false))}
   raceT=0;lapStart=0;bestLap=loadBest();parts.length=0;skidN=0;skidAt=0;shake=0;orbit=0;orbitPitch=0;camPos=null;camYaw=me.h;driftPts=0;driftTotal=0;finishCount=0;msgT=0;$('msg').textContent='';$('drift').textContent='';
   if(isCity()){const q=lanePt(3,2,0,14+Math.random()*34);me.x=q[0];me.z=q[1];me.h=0;me.prog=0;camYaw=0;spawnTraffic();newTarget()}}
 
@@ -607,20 +608,20 @@ function drive(c,dt,inp){
   c.h=wrapA(c.h-c.steer*yaw*dt*(vf<-.5?-1:1));
   const nx=Math.sin(c.h),nz=Math.cos(c.h),rx=-nz,rz=nx;
   vf=c.vx*nx+c.vz*nz;let vl=c.vx*rx+c.vz*rz;
-  c.grip=lerp(c.grip||9,inp.hand?1.6:c.off?5:9,1-Math.exp(-dt*(inp.hand?12:3)));
+  c.grip=lerp(c.grip||9,inp.hand?1.6:c.off?5:VEH[O.vehicle].g,1-Math.exp(-dt*(inp.hand?12:3)));
   const lost=Math.abs(vl)*(1-Math.exp(-c.grip*dt));vl*=Math.exp(-c.grip*dt);
   if(vf>2)vf+=lost*(inp.hand?.35:.72);
-  const boost=inp.nitro&&c.nitro>.02&&vf>3;
+  const boost=inp.nitro&&c.nitro>.02&&vf>3&&O.mode!=='city';
   if(boost&&!c.boost)A.fx('nitro');c.boost=boost;
   c.nitro=clamp(c.nitro+(boost?-.32:c.slip>6?.22:.06)*dt,0,1);
-  const vmax=boost?80:62;
+  const st=VEH[O.vehicle],vmax=st.v+(boost?18:0);
   c.brake=false;
-  if(inp.gas)vf+=(vf<0?35:23*Math.max(0,1-(vf/vmax)**2))*dt;
+  if(inp.gas)vf+=(vf<0?35:st.a*Math.max(0,1-(vf/vmax)**2))*dt;
   if(boost)vf+=20*Math.max(0,1-vf/vmax)*dt;
   if(inp.brake){if(vf>1){vf-=40*dt;c.brake=true}else vf=Math.max(-14,vf-10*dt)}
   if(inp.hand&&vf>0){vf-=7*dt;c.brake=true}
   vf-=vf*.05*dt;if(!inp.gas&&!inp.brake)vf-=Math.sign(vf)*Math.min(Math.abs(vf),4*dt);
-  if(vf>62&&!boost)vf-=9*dt;
+  if(vf>st.v&&!boost)vf-=9*dt;
   if(c.off&&Math.abs(vf)>24)vf-=vf*.9*dt;
   c.vx=nx*vf+rx*vl;c.vz=nz*vf+rz*vl;
   c.x+=c.vx*dt;c.z+=c.vz*dt;
@@ -659,8 +660,7 @@ function collide(){
     const fx=Math.sin(a.h),fz=Math.cos(a.h),dx=b.x-a.x,dz=b.z-a.z;
     const fwd=dx*fx+dz*fz,side=-dx*fz+dz*fx;
     if(Math.abs(fwd)>4.3||Math.abs(side)>2.15)continue;
-    const ox=4.3-Math.abs(fwd),os=2.15-Math.abs(side);
-    let nx,nz,o;if(os<ox*.7){const s=Math.sign(side)||1;nx=-fz*s;nz=fx*s;o=os}else{const s=Math.sign(fwd)||1;nx=fx*s;nz=fz*s;o=ox}
+    const ox=4.3-Math.abs(fwd),os=2.15-Math.abs(side);let nx,nz,o;if(os<ox*.7){const s=Math.sign(side)||1;nx=-fz*s;nz=fx*s;o=os}else{const s=Math.sign(fwd)||1;nx=fx*s;nz=fz*s;o=ox}
     if(a.player){a.x-=nx*o*.6;a.z-=nz*o*.6;const rel=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;
       if(rel>0){a.vx-=nx*rel*.6;a.vz-=nz*rel*.6;b.v=clamp(b.v+(Math.abs(fwd)>2?Math.sign(fwd)*rel*.35:0),5,70);
         if(rel>4&&!a.hit){A.fx('crash',clamp(rel/30,.2,.7));shake=.4;a.hit=.4}}
@@ -680,7 +680,7 @@ function step(dt){
     const before=Math.floor(c.prog/N);
     if(c.player&&state==='race')drive(c,dt,input());else aiDrive(c,dt);
     const lap=Math.floor(c.prog/N);
-    if(lap>before&&O.mode!=='free'){
+    if(lap>before&&!isCity()){
       if(c.player&&state==='race'&&lap>(c.lapMax||0)){
         c.lapMax=lap;
         if(lap>0){const t=raceT-lapStart;lapStart=raceT;
@@ -692,7 +692,7 @@ function step(dt){
   if(state==='race'){
     const p=isCity()?null:T.S[me.idx];me.wrong=p&&Math.cos(me.h-p.h)<-.3&&me.v>4?(me.wrong||0)+dt:0;
     if(me.wrong>.8)msg('⛔ TERS YÖN!',.2);
-    if(me.slip>6&&me.v>15&&!me.off){driftPts+=me.slip*me.v*dt*.6;driftShow=1;$('drift').textContent='DRİFT +'+Math.round(driftPts)}
+    if(me.slip>6&&me.v>15&&!me.off&&O.mode!=='city'){driftPts+=me.slip*me.v*dt*.6;driftShow=1;$('drift').textContent='DRİFT +'+Math.round(driftPts)}
     else if(driftShow>0){driftShow-=dt*1.4;if(driftShow<=0){driftTotal+=driftPts;if(isCity())score+=Math.round(driftPts);driftPts=0;$('drift').textContent=O.mode==='free'&&driftTotal?'Toplam '+Math.round(driftTotal):''}}
     const skid=(me.slip>5.5||(me.brake&&me.v>18))&&!me.off&&!me.air&&me.y<.1;
     skidMark(me,skid);
@@ -723,14 +723,15 @@ const CN=7,BL=64,RD=18,CELL=BL+RD,EDGE=CN/2*CELL+RD/2;
 const RC=i=>(i-CN/2)*CELL;
 const DIRS=[[0,1,0],[1,0,Math.PI/2],[0,-1,Math.PI],[-1,0,-Math.PI/2]];
 let city=null,traffic=[],target=null,score=0,lightState=0,worldKey='';
-const isCity=()=>O.mode==='city';
+const isCity=()=>O.mode==='city'||O.mode==='free';
+const trackId=()=>O.mode==='time'?2:O.track;
 const cellKey=(x,z)=>Math.floor((x-RC(0))/CELL)+','+Math.floor((z-RC(0))/CELL);
 function dropWorld(){
   if(world)gl.deleteBuffer(world.buf);world=null;signs.forEach(s=>gl.deleteBuffer(s.buf));signs=[];
   if(city){city.lights.forEach(l=>gl.deleteBuffer(l.buf));city=null}}
 function loadWorld(){
-  const k=isCity()?'city'+O.sky:'t'+O.track;if(k===worldKey)return;
-  if(isCity())buildCity();else buildWorld(O.track);worldKey=k}
+  const k=isCity()?O.mode+O.sky:O.mode+trackId();if(k===worldKey)return;
+  if(isCity())buildCity();else buildWorld(trackId());worldKey=k}
 function buildCity(){
   dropWorld();seed=99;
   const m=new MB(),night=O.sky===2,solids=new Map(),ramps=[],parks=[],parked=[],blocks=[];
@@ -751,7 +752,7 @@ function buildCity(){
     const c=RC(i),a=RC(j)+RD/2,b=RC(j+1)-RD/2;
     for(let s=a+5;s<b-5;s+=8){flat(c-.18,s,c+.18,s+4,.03,0xffd23c,.2);flat(s,c-.18,s+4,c+.18,.03,0xffd23c,.2)}
     for(let k=-7.5;k<=7.5;k+=2.5)for(const e of[a+.6,b-3.6]){flat(c+k-.6,e,c+k+.6,e+3,.03,0xe8ebf2,.1);flat(e,c+k-.6,e+3,c+k+.6,.03,0xe8ebf2,.1)}}
-  const TYPES={'3,3':'plaza','1,1':'park','5,4':'park','2,4':'park','5,1':'stunt','1,5':'parking','3,1':'gas','3,5':'tower'};
+  const TYPES={'3,3':'plaza','1,1':'park','5,4':'park','2,4':'park','5,1':O.mode==='free'?'stunt':'parking','1,5':'parking','3,1':'gas','3,5':'tower'};
   const PAL=[0xc9855a,0x7f93b5,0xb7b2a6,0xa4525a,0x5d8a84,0xd8c38a,0x8d79b0,0x6f7890];
   for(let bx=0;bx<CN;bx++)for(let bz=0;bz<CN;bz++){
     const x0=RC(bx)+RD/2,z0=RC(bz)+RD/2,x1=x0+BL,z1=z0+BL,cx=x0+BL/2,cz=z0+BL/2,type=TYPES[bx+','+bz]||'build';
@@ -760,7 +761,7 @@ function buildCity(){
     if(type!=='stunt')for(const[x,z]of[[x0+1.1,cz-14],[x1-1.1,cz+14],[cx+14,z0+1.1],[cx-14,z1-1.1]]){m.box(x,3.2,z,.22,6.4,.22,0x4a5060);m.box(x,6.5,z,.9,.3,.9,0xffe9a8,1);solid(x,z,.4,.4,6.4)}
     if(type==='build'){
       const far=Math.max(Math.abs(bx-3),Math.abs(bz-3));
-      for(const sx of[-1,1])for(const sz of[-1,1]){const w=19+rnd()*6,l=19+rnd()*6,h=far<2?15+rnd()*26:7+rnd()*12;building(cx+sx*14.5,cz+sz*14.5,w,l,h,PAL[rnd()*PAL.length|0])}}
+      for(const sx of[-1,1])for(const sz of[-1,1]){const w=19+rnd()*6,l=19+rnd()*6,h=far<2?15+rnd()*26:7+rnd()*12;building(cx+sx*14.5,cz+sz*14.5,w,l,h,PAL[rnd()*PAL.length|0]);dukkan(m,cx+sx*14.5,cz+sz*14.5,w,l,sz)}}
     else if(type==='park'){
       flat(x0+4,z0+4,x1-4,z1-4,.07,0x4aa843);flat(cx-2,z0+4,cx+2,z1-4,.09,0xd9c79a);flat(x0+4,cz-2,x1-4,cz+2,.09,0xd9c79a);
       for(let i=0;i<20;i++)m.tri([cx+14,.1,cz+14],[cx+14+Math.cos(i*.314)*8,.1,cz+14+Math.sin(i*.314)*8],[cx+14+Math.cos((i+1)*.314)*8,.1,cz+14+Math.sin((i+1)*.314)*8],0x2f86d6,.2);
@@ -797,7 +798,7 @@ function buildCity(){
       addSignAt(TEXS.main,cx,60,cz-15.4,0,1,28,7);addSignAt(TEXS.main,cx-15.4,60,cz,1,0,28,7);addSignAt(TEXS.main,cx,60,cz+15.4,0,-1,28,7);addSignAt(TEXS.main,cx+15.4,60,cz,-1,0,28,7);
       for(const sx of[-1,1])for(const sz of[-1,1])tree(cx+sx*24,cz+sz*24,1.3)}}
   const E=EDGE+1;
-  for(let k=-E;k<E-1;k+=13){const c=(Math.round((k+E)/13)&1)?0xd92d2d:0xe9ecf2;for(const s of[-E,E]){m.box(k+6.5,.6,s,13,1.2,.8,c);m.box(s,.6,k+6.5,.8,1.2,13,c)}}
+  for(let k=-E;k<E-1;k+=13){const c=(Math.round((k+E)/13)&1)?0x8d93a3:0x747a88;for(const s of[-E,E]){m.box(k+6.5,.6,s,13,1.2,.8,c);m.box(s,.6,k+6.5,.8,1.2,13,c)}}
   for(let i=0;i<260;i++){const a=rnd()*6.2832,R=EDGE*1.45+rnd()*110,x=Math.cos(a)*R,z=Math.sin(a)*R;if(Math.max(Math.abs(x),Math.abs(z))>EDGE+10){m.cone(x,0,z,.4,.3,2,5,0x6b4423);m.cone(x,1.6,z,3,0,6,7,0x267a3c)}}
   for(let i=0;i<34;i++){const a=i/34*6.2832+rnd()*.1,R=640+rnd()*140,h=70+rnd()*110,x=Math.cos(a)*R,z=Math.sin(a)*R;m.cone(x,-2,z,h*1.15,h*.22,h*.78,7,0x5d6f8a,a);m.cone(x,h*.78-2,z,h*.22,0,h*.22,7,0xeef3fb,a)}
   const L=[new MB(),new MB(),new MB(),new MB()],G=0x2dff6a,Y=0xffc400,R_=0xff2a1a,COL=[[G,R_],[Y,R_],[R_,G],[R_,Y]];
@@ -861,7 +862,7 @@ function placeTraffic(t){
   const h=Math.atan2(dx,dz);t.steer=clamp(-wrapA(h-t.h)*18,-1,1);t.h=h;t.x=x;t.z=z}
 function spawnTraffic(){
   traffic=[];
-  while(traffic.length<16){
+  while(traffic.length<(O.mode==='city'?22:14)){
     const i=Math.random()*(CN+1)|0,j=Math.random()*(CN+1)|0,d=Math.random()*4|0;if(!okDir(i,j,d))continue;
     const t={i,j,d,v:8,max:10+Math.random()*5,color:Math.random()*6|0,y:0,h:DIRS[d][2],spin:0,pitch:0,roll:0,brake:false,steer:0,phase:Math.random()*6,wait:0,honk:0};
     legStraight(t);t.s=Math.random()*t.len;placeTraffic(t);
@@ -888,7 +889,7 @@ function stepCity(dt){
   updateTraffic(dt);
   for(const t of traffic)if(bump(me,t))t.v*=.9;
   for(const r of remotes)bump(me,r);
-  if(target&&Math.hypot(me.x-target.x,me.z-target.z)<9){score+=250;msg('🎯 HEDEFE ULAŞTIN  +250',1.8);A.fx('lap');newTarget()}
+  if(target&&Math.hypot(me.x-target.x,me.z-target.z)<9){score+=250;msg(O.mode==='city'?'📍 Adrese vardın':'🎯 HEDEFE ULAŞTIN  +250',1.8);A.fx('lap');newTarget()}
   if(target&&Math.random()<.35)emit(target.x+(Math.random()-.5)*3,.5,target.z+(Math.random()-.5)*3,0,9+Math.random()*9,0,1.6,1.3,0,1,.8,.15,.9)}
 function cityReset(){
   const near=v=>RC(clamp(Math.round((v-RC(0))/CELL),0,CN));
@@ -909,7 +910,7 @@ const remoteMap=new Map();
 const EMOJI=['👋','🔥','😂'];
 try{nick=(localStorage.getItem('emre_turbo_isim')||'').slice(0,14)}catch(e){}
 if(!nick)nick='Oyuncu'+(100+Math.random()*900|0);
-const mapKey=()=>isCity()?'city':O.mode==='free'?'t'+O.track:null;
+const mapKey=()=>isCity()?O.mode:null;
 (async function(){
   try{
     const room=window.claude&&window.claude.use?await window.claude.use('room'):null;
@@ -922,7 +923,7 @@ function netSend(now){
   if(!NET.room||NET.state!=='ok'||now-NET.last<80)return;NET.last=now;
   const driving=(state==='race'||state==='pause'||state==='count')&&mapKey();
   const r=v=>Math.round(v*100)/100;
-  const p=driving?{n:nick,m:driving,x:r(me.x),y:r(me.y),z:r(me.z),h:r(me.h),v:state==='pause'?0:r(me.v),c:me.color,br:me.brake?1:0,hk:key.horn?1:0,e:NET.emo}:{n:nick,m:null};
+  const p=driving?{n:nick,m:driving,x:r(me.x),y:r(me.y),z:r(me.z),h:r(me.h),v:state==='pause'?0:r(me.v),c:me.color,k:O.vehicle,br:me.brake?1:0,hk:key.horn?1:0,e:NET.emo}:{n:nick,m:null};
   NET.room.presence(p).catch(()=>{})}
 function netUpdate(dt){
   const map=(state==='race'||state==='pause'||state==='count')?mapKey():null,num=(v,a)=>typeof v==='number'&&isFinite(v)?clamp(v,-a,a):0;
@@ -935,7 +936,7 @@ function netUpdate(dt){
     if(c.data!==d){c.data=d;c.at=performance.now()}
     const age=Math.min(.3,(performance.now()-c.at)/1000),v=num(d.v,90),px=tx+Math.sin(h)*v*age,pz=tz+Math.cos(h)*v*age,k=Math.hypot(px-c.x,pz-c.z)>18?1:1-Math.exp(-dt*12);
     const turn=wrapA(h-c.h);c.x+=(px-c.x)*k;c.z+=(pz-c.z)*k;c.y+=(num(d.y,20)-c.y)*k;c.h=wrapA(c.h+turn*k);c.v=v;c.steer=clamp(-turn*4,-1,1);
-    c.color=Number.isInteger(d.c)&&d.c>=0&&d.c<6?d.c:5;c.brake=!!d.br;c.horn=!!d.hk;
+    c.color=Number.isInteger(d.c)&&d.c>=0&&d.c<6?d.c:5;c.brake=!!d.br;c.kind=VEH.hasOwnProperty(d.k)?d.k:'sedan';c.horn=!!d.hk;
     c.name=typeof d.n==='string'&&d.n?d.n.slice(0,14):'Oyuncu';
     const e=d.e;if(e&&EMOJI.includes(e.e)&&e.i!==c.emoN){c.emoN=e.i;c.emo=e.e;c.emoT=3}
     c.emoT=Math.max(0,c.emoT-dt);next.push(c);seen.add(p.peer)}
@@ -966,10 +967,10 @@ function show(s){
   for(const id of['load','menu','pause','finish'])$(id).classList.toggle('on',id===s);
   $('hud').classList.toggle('on',state==='count'||state==='race'||state==='pause'||state==='finish')}
 function toMenu(){state='menu';setup();show('menu');$('count').textContent=''}
-function menuRows(){const m=O.mode,set=(k,v)=>document.querySelector(`.seg[data-o=${k}]`).parentNode.style.display=v?'':'none';set('track',m!=='city');set('laps',m==='race'||m==='time');set('diff',m==='race');$('nickRow').style.display=$('net').style.display=m==='city'||m==='free'?'':'none';$('start').textContent=m==='city'?'ŞEHRE GİR':'YARIŞA BAŞLA'}
+function menuRows(){const m=O.mode,set=(k,v)=>document.querySelector(`.seg[data-o=${k}]`).parentNode.style.display=v?'':'none';set('track',m==='race');set('laps',m==='race'||m==='time');set('diff',m==='race');$('nickRow').style.display=$('net').style.display=m==='city'||m==='free'?'':'none';$('start').textContent={city:'ŞEHRE GİR',race:'YARIŞA BAŞLA',time:'ZAMANA KARŞI BAŞLA',free:'SERBEST SÜRÜŞE BAŞLA'}[m]}
 function startRace(){
   A.init();setup();camMode=camMode===5?0:camMode;$('count').textContent='';
-  if(isCity()){state='race';show(null);msg('🏙️ Şehre hoş geldin! Altın ışığa git 🎯',3.5)}
+  if(isCity()){state='race';show(null);msg(O.mode==='city'?'🏙️ Trafiğe ve yayalara dikkat et':'🛣️ Serbest sürüş: şehir senin',3.5)}
   else{state='count';countT=3.4;countN=9;show(null);msg(O.mode==='free'?'Serbest sürüş: keyfine bak':'',3)}}
 function pause(on){
   if(on&&(state==='race'||state==='count')){A.prev=state;state='pause';show('pause');for(const k in key)key[k]=0}
@@ -1075,7 +1076,7 @@ function hud(){
   const online=mapKey();$('emo').style.display=online&&state!=='finish'?'flex':'none';
   if(online){const up=NET.state==='ok'&&NET.room.connected();$('pos').innerHTML=`<small>${up?'🟢 Online '+(remotes.length+1):'⚪ Tek oyuncu'}</small>`}
   if(isCity()){const a=wrapA(Math.atan2(target.x-me.x,target.z-me.z)-camYaw),ar=['⬆','↖','⬅','↙','⬇','↘','➡','↗'][(Math.round(a/(Math.PI/4))+8)%8];
-    $('lap').textContent='Puan '+score;$('time').textContent=ar+' '+Math.round(Math.hypot(target.x-me.x,target.z-me.z))+' m';$('best').textContent='🎯 Hedef'}
+    $('lap').textContent=O.mode==='city'?'Hız sınırı 50':'Puan '+score;$('time').textContent=ar+' '+Math.round(Math.hypot(target.x-me.x,target.z-me.z))+' m';$('best').textContent=O.mode!=='city'?'🎯 Hedef':Math.abs(me.v)*3.6>55?'⚠️ Yavaşla':'📍 Varış'}
   $('wheel').style.display=camMode===3&&state!=='finish'?'block':'none';
   if(camMode===3)$('wg').setAttribute('transform',`rotate(${me.steer*95} 200 190)`)}
 
@@ -1122,7 +1123,7 @@ function camera(dt){
     const look=key.back?Math.PI:0,yaw=camYaw+orbit+look,dx=Math.sin(yaw),dz=Math.cos(yaw),fx=Math.sin(c.h),fz=Math.cos(c.h);
     const boost=c.boost?.14:0;fov+=sp/80*.14+boost;
     if(camMode<2){
-      let dist=camMode?14.5:7.8,h=camMode?6.2:2.9;if(port){dist*=1.12;h*=1.15}
+      let dist=camMode?14.5:isCity()?7.8:7,h=camMode?6.2:isCity()?2.9:2.35;if(port){dist*=1.12;h*=1.15}
       const py=Math.sin(orbitPitch)*dist*.55;
       const horiz=Math.cos(orbitPitch)*dist;
       if(state==='count'){const k=clamp((countT-.4)/3,0,1);const a=camYaw+k*k*3.6;eye=[c.x-Math.sin(a)*(dist+k*5),h+k*3+py,c.z-Math.cos(a)*(dist+k*5)]}
@@ -1164,11 +1165,11 @@ function render(dt){
   if(city){draw(city.lights[lightState],ID);
     if(target&&state!=='menu')draw(starMesh,model(target.x,4+Math.sin(clock*3)*.6,target.z,clock*2))}
   me.tilt=lerp(me.tilt,city?-Math.atan2(me.air?me.vy:me.climb,Math.max(9,Math.abs(me.v))):0,Math.min(1,dt*10));
-  const actors=[...cars,...traffic,...remotes,...(city?city.parked:[])].filter(c=>Math.hypot(c.x-cam.eye[0],c.z-cam.eye[2])<330);
+  const actors=[...cars,...traffic,...remotes,...(city?city.parked:[])].filter(c=>Math.hypot(c.x-cam.eye[0],c.z-cam.eye[2])<(city?230:330));
   for(const c of actors){
     if(c===me&&cam.hide)continue;
     const M=model(c.x,c.y||0,c.z,c.h,c===me?me.tilt:0),body=mul(M,model(0,Math.sin(clock*40+c.phase)*.006*Math.min(1,Math.abs(c.v)/20),0,0,c.pitch,c.roll));
-    if(c===me){
+    if(c===me&&(O.vehicle==='bus'||O.vehicle==='minibus')){
       if(O.vehicle==='bus'){
         draw(busMesh,body,.45);
         if(busDecal&&BUS_TEX){
@@ -1203,7 +1204,7 @@ function render(dt){
         }
       }
     }else{
-      draw(carMesh[c.color],body,.55);
+      draw(vehMesh(c===me?O.vehicle:c.kind||'sedan',c.color),body,.55);
     }
     draw(c.brake?tailOn:tailOff,body);
     c.spin+=state==='pause'?0:c.v*dt/.43;
@@ -1261,7 +1262,6 @@ function frame(ts){
   $('tap').onclick=()=>{A.init();A.fx('intro');toMenu()};
   requestAnimationFrame(frame)})();
 </script>
-<!-- TURBO PİST DÜZELTME: bu bloğun tamamını oyunun kodunda </body> satırının hemen üstüne yapıştır -->
 <style>
 #menu .card{position:relative;padding:16px 12px 12px;border-radius:24px 24px 18px 18px;border-color:#ffffff1f;background:linear-gradient(180deg,rgba(24,31,58,.95),rgba(7,10,20,.97))}
 #menu .card::before{content:'';position:absolute;top:7px;left:50%;transform:translateX(-50%);width:96px;height:3px;background:repeating-linear-gradient(90deg,var(--a) 0 18px,transparent 18px 26px)}
@@ -1385,6 +1385,196 @@ draw=function(mesh,M,spec){
 const hiz=document.createElement('div');hiz.id='hiz';$('hud').prepend(hiz);
 (function f(){requestAnimationFrame(f);hiz.classList.toggle('on',state==='race'&&!!me&&!!me.boost)})();
 }
+</script>
+<style>
+#menu [data-o=vehicle]{display:grid;grid-template-columns:repeat(3,1fr)}
+#menu [data-o=vehicle] button::before{display:none}
+#menu .big [data-o=vehicle] button{font-size:12px;gap:2px;padding:7px 2px}
+body[data-m=city] #kN,body[data-m=city] #kD{display:none}
+</style>
+<script>
+/* ===== MOD SİSTEMİ: araçlar ===== */
+/* s: genişlik, burun, bel, tavan, kabin arka/arka üst/ön üst/ön, yerden yükseklik */
+const VEH={
+  minibus:{n:'Dolmuş',i:'🚐',v:40,a:13,g:9},
+  bus:{n:'Otobüs',i:'🚌',v:36,a:11,g:8.5},
+  sedan:{n:'Sedan',i:'🚗',v:46,a:15,g:9,s:[.98,.72,.98,1.5,-1.55,-.95,.35,1.1,.32]},
+  hatch:{n:'Hatchback',i:'🚙',v:44,a:15,g:9.3,s:[.96,.74,1,1.56,-2.15,-1.85,.35,1.12,.32]},
+  suv:{n:'SUV',i:'🚙',v:45,a:14,g:8.6,s:[1.02,.95,1.18,1.92,-2.18,-1.95,.45,1.1,.4]},
+  taxi:{n:'Taksi',i:'🚕',v:46,a:15,g:9,s:[.98,.72,.98,1.5,-1.55,-.95,.35,1.1,.32]},
+  sports:{n:'Spor',i:'🏎️',v:60,a:22,g:10,s:[1,.6,.9,1.34,-1.6,-.8,.1,1,.28]},
+  perf:{n:'Performans',i:'🚘',v:58,a:21,g:10,s:[1,.66,.95,1.42,-1.6,-1,.3,1.1,.28]},
+  hot:{n:'Sıcak HB',i:'⚡',v:56,a:23,g:10.5,s:[.98,.68,.96,1.45,-2.1,-1.75,.3,1.1,.27]},
+  supercar:{n:'Süper',i:'🔥',v:68,a:27,g:10,s:[1.07,.46,.84,1.18,-1.35,-.55,.2,1.35,.24]},
+  gt:{n:'GT',i:'🏁',v:64,a:24,g:11,s:[1.05,.55,.88,1.26,-1.55,-.75,0,.95,.24]},
+  track:{n:'Pist aracı',i:'🏆',v:65,a:26,g:13,s:[1.02,.4,.72,1.1,-1.1,-.5,0,1.1,.2]}
+};
+const KATEGORI={
+  city:['minibus','bus','sedan','hatch','suv','taxi'],
+  race:['supercar','gt','sports','track'],
+  time:['sports','perf','hot','supercar'],
+  free:Object.keys(VEH)
+};
+const TRAFIK=['sedan','hatch','suv','sedan','taxi','hatch','minibus','suv'];
+const SIVIL=[0x8f2f33,0x2f4f7f,0xd9dce3,0x4d5560,0x1e2128,0xb8a98c];
+const onbellek={};
+function govde(k,ci){
+  const m=new MB(),[w,burun,bel,tavan,r0,r1,f1,f0,y]=VEH[k].s,cam=0x1b2a44,dk=0x14161d;
+  const col=k==='taxi'?0xffc400:(VEH[k].v>=56?COLORS:SIVIL)[ci%6];
+  m.loft([[-2.2,w*.9,w*.84,y+.12,bel],[-1.6,w,w*.93,y,bel+.03],[.8,w,w*.9,y,bel-.04],[1.7,w,w*.88,y,burun+.12],[2.28,w*.84,w*.7,y+.08,burun]],(i,j)=>j===0&&i>=0?dk:col);
+  m.loft([[r0,w*.86,w*.76,bel-.05,bel+.04],[r1,w*.86,w*.66,bel-.05,tavan],[f1,w*.86,w*.66,bel-.05,tavan],[f0,w*.82,w*.74,bel-.1,bel-.03]],(i,j)=>i===1&&j===2?col:cam);
+  for(const x of[-.66,.66])m.box(x,burun-.08,2.27,.36,.12,.08,0xfff6c8,1);
+  m.box(0,y+.08,2.24,w*1.7,.12,.22,dk);
+  m.box(0,y+.2,-2.2,w*1.5,.2,.1,dk);
+  if(k==='taxi'){m.box(0,tavan+.14,-.3,.7,.24,.3,0xffffff,.8);for(const x of[-w,w])m.box(x,.72,0,.03,.14,2.4,dk)}
+  if(k==='suv')for(const x of[-.55,.55])m.box(x,tavan+.08,-.75,.08,.08,2,0x9aa0ab);
+  if(k==='supercar'||k==='gt'||k==='track'){
+    const h=k==='supercar'?1.12:1.38;
+    for(const x of[-.7,.7])m.box(x,(bel+h)/2,-2,.08,h-bel,.2,dk);
+    m.box(0,h,-2.04,w*2.1,.07,.45,k==='gt'?dk:col);
+  }
+  if(k==='gt'||k==='track'){m.box(0,y+.02,2.36,w*2,.05,.3,dk);for(const x of[-w-.02,w+.02])m.box(x,.7,0,.03,.4,.6,0xffffff,.2)}
+  return m.build();
+}
+function vehMesh(k,ci){
+  if(k==='minibus')return dolmusMesh;
+  if(k==='bus')return busMesh;
+  return onbellek[k+ci]||(onbellek[k+ci]=govde(k,ci));
+}
+
+/* ===== Şehir: dükkanlar ve park etmiş araçlar ===== */
+let VITRIN=null;
+function dukkan(m,x,z,w,l,sz){
+  VITRIN=VITRIN||[['FIRIN','#8a4b12'],['MARKET','#1f6b35'],['ECZANE','#c8102e'],['KAFE','#5a3a22'],['KİTAPÇI','#1d4e89']].map(([t,b])=>makeSign(t,b,'#ffffff'));
+  if(rnd()<.35)return;
+  const f=z+sz*(l/2+.12);
+  m.box(x,1.25,f,w*.6,2.3,.12,0x9fd3ff,.35);
+  m.box(x,2.62,f+sz*.5,w*.7,.14,1.1,[0xd92d2d,0x2f8a45,0x1668ff,0xf27b14][rnd()*4|0]);
+  addSignAt(VITRIN[rnd()*5|0],x,3.35,f+sz*.15,0,1,5.2,1.25);
+}
+const sehirTemel=buildCity;
+buildCity=function(){
+  sehirTemel();
+  let k=0;
+  for(const b of city.blocks){
+    if(b.type!=='build')continue;
+    for(const dz of[16,32,48]){
+      if((k++*7)%10>=(O.mode==='city'?3:2))continue;
+      const x=b.x0-1.4,z=b.z0+dz,hucre=cellKey(x,z);
+      city.parked.push({x,z,h:Math.PI,color:k%6,kind:TRAFIK[k%TRAFIK.length],y:0,v:0,steer:0,spin:0,pitch:0,roll:0,brake:false,phase:0});
+      if(!city.solids.has(hucre))city.solids.set(hucre,[]);
+      city.solids.get(hucre).push({x0:x-1.1,x1:x+1.1,z0:z-2.3,z1:z+2.3,h:1.6});
+    }
+  }
+  city.parked.forEach((p,i)=>p.kind=p.kind||TRAFIK[i%TRAFIK.length]);
+};
+
+/* ===== Şehir: yayalar ===== */
+const YOL=BL-3.4;
+const YAYA=[0xd9455f,0x2f6fd6,0x2f8a45,0xf2b134,0x6d4bb3,0xe8ebf2].map(c=>[.05,.22].map(a=>{
+  const m=new MB();
+  for(const k of[-1,1]){m.box(k*.13,.42,k*a,.18,.84,.2,0x2b3348);m.box(k*.33,1.15,-k*a*.7,.12,.62,.14,c)}
+  m.box(0,1.15,0,.5,.66,.28,c);
+  m.box(0,1.66,0,.3,.32,.3,0xd9a47a);
+  m.box(0,1.85,-.02,.33,.1,.33,0x3a2a1c);
+  return m.build();
+}));
+let peds=[];
+function yayaKur(){
+  const n=O.mode==='city'?140:50,bloklar=city.blocks.filter(b=>b.type!=='stunt');
+  for(let i=0;i<n;i++)peds.push({b:bloklar[i%bloklar.length],s:Math.random()*4*YOL,d:i&1?1:-1,hiz:1+Math.random()*.8,f:Math.random()*2,k:0,x:0,z:0,h:0,mesh:YAYA[i%YAYA.length]});
+  yayaYuru(0);
+}
+function yayaYuru(dt){
+  for(const p of peds){
+    p.s=(p.s+p.hiz*p.d*dt+4*YOL)%(4*YOL);
+    const kenar=p.s/YOL|0,t=p.s%YOL,x0=p.b.x0+1.7,z0=p.b.z0+1.7,x1=x0+YOL,z1=z0+YOL;
+    const[x,z,h,ix,iz]=[[x0+t,z0,Math.PI/2,0,1],[x1,z0+t,0,-1,0],[x1-t,z1,-Math.PI/2,0,-1],[x0,z1-t,Math.PI,1,0]][kenar];
+    const kac=Math.abs(me.v)>2&&Math.hypot(x-me.x,z-me.z)<7?2.6:0;
+    p.k+=(kac-p.k)*Math.min(1,dt*8);
+    p.x=x+ix*p.k;p.z=z+iz*p.k;p.h=h+(p.d<0?Math.PI:0);
+    if(state==='race'&&Math.abs(me.v)>1&&Math.hypot(p.x-me.x,p.z-me.z)<2.2){me.vx*=.9;me.vz*=.9;msg('⚠️ Yayaya dikkat!',1)}
+  }
+}
+
+/* ===== Pistler: yarış ve zaman atmosferi ===== */
+let ekstra=null;
+const pistTemel=buildWorld;
+buildWorld=function(id){
+  pistTemel(id);
+  if(ekstra)gl.deleteBuffer(ekstra.buf);
+  const m=new MB();
+  const koy=(i,lat,y,w,h,l,c,em)=>{const q=at(i,lat);m.box(q[0],y,q[2],w,h,l,c,em,T.S[((i%N)+N)%N].h)};
+  if(O.mode==='race'){
+    for(let k=0;k<6;k++){
+      const i=N-110+k*9;
+      koy(i,-(WALL+7),2,7,4,12,k&1?0xe9ecf2:0x2a2f3f);
+      koy(i,-(WALL+3.4),1.4,.2,2.6,9,0x10121a);
+      koy(i,-(WALL+7),4.3,8,.4,13,0xd92d2d);
+    }
+    for(let i=60,k=0;i<N-130;i+=55,k++)addSign([TEXS.ad1,TEXS.ad2,TEXS.main][k%3],i,(k&1?1:-1)*(WALL+3),1.8,6,1.5);
+  }else{
+    for(const i of[N/4,N/2,N*3/4]){
+      for(const s of[-1,1]){
+        koy(i,s*(HW+2),3.2,.5,6.4,.5,0x1668ff);
+        for(let n=1;n<5;n++){const c=at(i-n*4,s*(HW+1.6));m.cone(c[0],0,c[2],.45,.05,1,8,0xff6a00)}
+      }
+      koy(i,0,6.6,2*HW+5,1,.4,0x3fd8ff,.8);
+    }
+  }
+  ekstra=m.build();
+};
+const cizTemel=draw;
+draw=function(mesh,M,spec){
+  cizTemel(mesh,M,spec);
+  if(mesh!==world)return;
+  if(city){for(const p of peds)if(Math.hypot(p.x-me.x,p.z-me.z)<120)cizTemel(p.mesh[(clock*4+p.f|0)&1],model(p.x,.06,p.z,p.h),0)}
+  else if(ekstra)cizTemel(ekstra,ID,0);
+};
+
+/* ===== Mod geçişi: her mod temiz başlar ===== */
+let sonrakiCp=N/4,bolum=[],rekorBolum=[],oncekiRekor=null,sonMod=null;
+const secim={};
+const kurTemel=setup;
+setup=function(){
+  peds=[];
+  kurTemel();
+  document.body.dataset.m=O.mode;
+  if(isCity()){traffic.forEach((t,i)=>{t.kind=TRAFIK[i%TRAFIK.length];t.color=i%6});yayaKur()}
+  else cars.forEach((c,i)=>{if(!c.player)c.kind=['supercar','gt','sports','track','gt'][(i-1)%5]});
+  sonrakiCp=N/4;bolum=[];oncekiRekor=bestLap;
+  try{rekorBolum=JSON.parse(localStorage.getItem('emre_turbo_bolum'))||[]}catch(e){rekorBolum=[]}
+};
+const satirTemel=menuRows;
+menuRows=function(){
+  satirTemel();
+  if(sonMod!==O.mode){O.vehicle=secim[O.mode]||KATEGORI[O.mode][0];sonMod=O.mode}
+  secim[O.mode]=O.vehicle;
+  document.querySelector('[data-o=vehicle]').innerHTML=KATEGORI[O.mode].map(k=>`<button data-v="${k}" class="${k===O.vehicle?'sel':''}"><i>${VEH[k].i}</i>${VEH[k].n}</button>`).join('');
+};
+
+/* ===== Zaman modu: kontrol noktaları ===== */
+function kontrolNoktasi(){
+  if(me.prog<sonrakiCp)return;
+  const i=Math.round(sonrakiCp/(N/4))%4;
+  sonrakiCp+=N/4;
+  if(i){
+    const t=raceT-lapStart,r=rekorBolum[i];
+    bolum[i]=t;A.fx('lap');
+    msg('✔ KONTROL '+i+'  '+fmt(t)+(r?'  '+(t<=r?'−':'+')+Math.abs(t-r).toFixed(2):''),2);
+  }else if(bestLap!==oncekiRekor){
+    oncekiRekor=bestLap;rekorBolum=bolum.slice();
+    try{localStorage.setItem('emre_turbo_bolum',JSON.stringify(rekorBolum))}catch(e){}
+  }
+}
+const adimTemel=step;
+step=function(dt){
+  const yarista=state==='race';
+  adimTemel(dt);
+  if(city&&(state==='race'||state==='menu'))yayaYuru(dt);
+  if(yarista&&O.mode==='time')kontrolNoktasi();
+};
+menuRows();
 </script>
 </body>
 </html>
