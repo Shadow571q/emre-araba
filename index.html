@@ -85,7 +85,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
     </div>
     <div id="net" class="help"></div>
     <button class="go d" id="start">ŞEHRE GİR</button>
-    <div class="help"><span class="kb">Klavye: ok tuşları/WASD · Boşluk drift · Shift nitro · C kamera · R pistte düzelt · H korna · B arkaya bak<br></span>Kamerayı çevirmek için ekranı parmağınla sürükle</div>
+    <div class="help"><span class="kb">Klavye: ok tuşları/WASD · Boşluk drift · Shift nitro · C kamera · R pistte düzelt · H korna · B arkaya bak<br></span>360° kamera için ekranı yatay ve dikey sürükle</div>
   </div>
 </div>
 
@@ -136,7 +136,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
   <canvas id="labels"></canvas>
   <div id="emo"><button data-e="👋">👋</button><button data-e="🔥">🔥</button><button data-e="😂">😂</button></div>
   <div id="info" class="d"><div id="pos"></div><div id="lap"></div><div id="time"></div><div id="best"></div></div>
-  <div id="tools"><button id="tCam" aria-label="Kamera">🎥</button><button id="tSnd" aria-label="Ses">🔊</button><button id="tPause" aria-label="Duraklat">⏸</button></div>
+  <div id="tools"><button id="tResetCam" aria-label="Kamerayı sıfırla">🔄</button><button id="tCam" aria-label="Kamera">🎥</button><button id="tSnd" aria-label="Ses">🔊</button><button id="tPause" aria-label="Duraklat">⏸</button></div>
   <canvas id="map" width="208" height="208"></canvas>
   <canvas id="speed" width="340" height="340"></canvas>
   <div id="msg" class="d"></div><div id="drift" class="d"></div><div id="count" class="d"></div>
@@ -422,7 +422,7 @@ A.fx=function(k,v=1){if(!A.c)return;const t=A.c.currentTime;
 
 /* ---------- durum ---------- */
 const O={mode:'city',track:0,sky:0,laps:3,diff:0,color:0,auto:0};
-let state='load',cars=[],me=null,raceT=0,countT=0,countN=0,lapStart=0,bestLap=null,camMode=0,camYaw=0,camPos=null,orbit=0,orbitHold=0,shake=0,clock=0,finT=0,msgT=0,driftPts=0,driftTotal=0,driftShow=0,finishCount=0;
+let state='load',cars=[],me=null,raceT=0,countT=0,countN=0,lapStart=0,bestLap=null,camMode=0,camYaw=0,camPos=null,orbit=0,pitchOrbit=0,shake=0,clock=0,finT=0,msgT=0,driftPts=0,driftTotal=0,driftShow=0,finishCount=0;
 const CAMS=['Takip kamerası','Uzak takip','Kaput kamerası','Şoför koltuğu','Kuş bakışı','TV kamerası'];
 const key={};
 const bestKey=()=>'bg_turbo_tur_'+O.track;
@@ -437,7 +437,7 @@ function setup(){
   const solo=O.mode!=='race';
   cars=[];me=newCar(solo?0:3,O.color,solo?0:3.6,true);cars.push(me);
   if(!solo){const cols=[0,1,2,3,4,5].filter(c=>c!==O.color);for(let i=0;i<3;i++)cars.push(newCar(i,cols[i],i&1?3.6:-3.6,false))}
-  raceT=0;lapStart=0;bestLap=loadBest();parts.length=0;skidN=0;skidAt=0;shake=0;orbit=0;camPos=null;camYaw=me.h;driftPts=0;driftTotal=0;finishCount=0;msgT=0;$('msg').textContent='';$('drift').textContent='';
+  raceT=0;lapStart=0;bestLap=loadBest();parts.length=0;skidN=0;skidAt=0;shake=0;orbit=0;pitchOrbit=0;camPos=null;camYaw=me.h;driftPts=0;driftTotal=0;finishCount=0;msgT=0;$('msg').textContent='';$('drift').textContent='';
   if(isCity()){const q=lanePt(3,2,0,14+Math.random()*34);me.x=q[0];me.z=q[1];me.h=0;me.prog=0;camYaw=0;spawnTraffic();newTarget()}}
 
 /* ---------- efektler ---------- */
@@ -838,6 +838,7 @@ function pause(on){
   else if(!on&&state==='pause'){state=A.prev;A.init();show(null)}}
 function setSound(v){A.sound=v;if(A.c)A.set(A.master.gain,v?.9:0);$('mSound').classList.toggle('sel',v);$('tSnd').textContent=v?'🔊':'🔇'}
 function nextCam(){camMode=(camMode+1)%CAMS.length;camPos=null;msg('🎥 '+CAMS[camMode],1.2)}
+function resetCam(){orbit=0;pitchOrbit=0;msg('🔄 Kamera sıfırlandı',1)}
 function reset(){if(state!=='race')return;if(isCity())cityReset();else{const p=T.S[me.idx];me.x=p.x;me.z=p.z;me.h=p.h}me.vx=me.vz=me.v=0;lastSkid[0]=lastSkid[1]=null}
 function full(){const d=document,e=d.documentElement;try{if(d.fullscreenElement)d.exitFullscreen();else{const r=(e.requestFullscreen||e.webkitRequestFullscreen).call(e);if(r)r.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>msg('Tam ekran açılamadı'))}}catch(e){}}
 
@@ -848,7 +849,7 @@ document.querySelectorAll('.seg[data-o]').forEach(seg=>seg.addEventListener('cli
   menuRows();if(k==='track'||k==='color'||k==='mode'||k==='sky')setup()}));
 $('start').onclick=startRace;$('again').onclick=startRace;$('restart').onclick=startRace;
 $('toMenu').onclick=toMenu;$('finMenu').onclick=toMenu;$('resume').onclick=()=>pause(false);
-$('tPause').onclick=()=>pause(true);$('tCam').onclick=nextCam;$('tSnd').onclick=()=>setSound(!A.sound);
+$('tPause').onclick=()=>pause(true);$('tCam').onclick=nextCam;$('tResetCam').onclick=resetCam;$('tSnd').onclick=()=>setSound(!A.sound);
 $('mSound').onclick=()=>{A.init();setSound(!A.sound)};
 $('mMusic').onclick=()=>{A.init();A.music=!A.music;if(A.c)A.set(A.mus.gain,A.music?.22:0);$('mMusic').classList.toggle('sel',A.music)};
 $('mFull').onclick=full;
@@ -858,12 +859,12 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'){if(e.key==='Enter')e.target.blur();return}
   if(KEYS[e.code]){key[KEYS[e.code]]=1;e.preventDefault()}
   if(e.repeat)return;
-  if(e.code==='KeyC')nextCam();if(e.code==='KeyR')reset();if(e.code==='KeyM')setSound(!A.sound);
+  if(e.code==='KeyC')nextCam();if(e.code==='KeyV')resetCam();if(e.code==='KeyR')reset();if(e.code==='KeyM')setSound(!A.sound);
   if(e.code==='KeyP'||e.code==='Escape')pause(state!=='pause');
   if(e.code==='Enter'&&state==='menu')startRace()});
 addEventListener('keyup',e=>{if(KEYS[e.code])key[KEYS[e.code]]=0});
 
-/* ---------- Safari zoom & dokunmatik kontrol ---------- */
+/* ---------- Safari zoom & 360° dokunmatik kontrol ---------- */
 let lastTouchEnd=0;
 document.addEventListener('touchend',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
@@ -882,11 +883,15 @@ function touchKeys(){const on=new Set(fingers.values());document.querySelectorAl
 const keyAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset?el.dataset.k:null};
 $('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('.k');const k=b&&b.dataset?b.dataset.k:null;if(!k)return;e.preventDefault();A.init();try{b.setPointerCapture(e.pointerId)}catch(_){}fingers.set(e.pointerId,k);touchKeys()});
 addEventListener('pointermove',e=>{if(fingers.has(e.pointerId)){const k=keyAt(e);if(k)fingers.set(e.pointerId,k);touchKeys()}
-  else if(drag&&e.pointerId===drag.id){orbit=wrapA(orbit+(e.clientX-drag.x)*.01);drag.x=e.clientX;orbitHold=1.5}});
+  else if(drag&&e.pointerId===drag.id){
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    orbit=wrapA(orbit+dx*.012);
+    pitchOrbit=clamp(pitchOrbit+dy*.008,-1.15,1.15);
+    drag.x=e.clientX;drag.y=e.clientY}});
 const lift=e=>{if(fingers.delete(e.pointerId))touchKeys();if(drag&&drag.id===e.pointerId)drag=null};
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
 let drag=null;
-cv.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX}});
+cv.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
 addEventListener('contextmenu',e=>e.preventDefault());
 if(matchMedia('(pointer:coarse)').matches||'ontouchstart'in window)document.body.classList.add('touch');
 addEventListener('touchstart',()=>document.body.classList.add('touch'),{passive:true});
@@ -961,12 +966,13 @@ function resize(){const d=Math.min(devicePixelRatio||1,1.75),w=Math.round(cv.cli
 function camera(dt){
   const c=me,sp=Math.abs(c.v),as=W/H,port=as<1;
   let eye,tar,up=[0,1,0],fov=port?1.22:1.0,ox=0,oy=0,hide=false,roll=0;
-  if(orbitHold>0)orbitHold-=dt;else if(!drag)orbit*=Math.exp(-dt*3);
   if(state==='menu'||state==='load'){
-    const a=clock*.22+2.4+orbit;eye=[c.x+Math.sin(a)*8.2,2.6,c.z+Math.cos(a)*8.2];tar=[c.x,.7,c.z];fov=port?1.0:.85;
+    const a=clock*.22+2.4+orbit,elev=2.6+Math.sin(pitchOrbit)*5.5,rad=Math.max(2.2,Math.cos(pitchOrbit)*8.2);
+    eye=[c.x+Math.sin(a)*rad,Math.max(.5,elev),c.z+Math.cos(a)*rad];tar=[c.x,.7,c.z];fov=port?1.0:.85;
     if(port)oy=.46;else ox=.45}
   else if(state==='finish'){
-    finT+=dt;const a=c.h+finT*.5+2.6+orbit;eye=[c.x+Math.sin(a)*10,3+Math.sin(finT*.4),c.z+Math.cos(a)*10];tar=[c.x,.8,c.z]}
+    finT+=dt;const a=c.h+finT*.5+2.6+orbit,elev=3+Math.sin(pitchOrbit)*5.5,rad=Math.max(2.5,Math.cos(pitchOrbit)*10);
+    eye=[c.x+Math.sin(a)*rad,Math.max(.6,elev),c.z+Math.cos(a)*rad];tar=[c.x,.8,c.z]}
   else{
     const vh=sp>8&&c.v>0?Math.atan2(c.vx,c.vz):c.h,want=c.h+wrapA(vh-c.h)*.45;
     camYaw=wrapA(camYaw+wrapA(want-camYaw)*(1-Math.exp(-dt*4.5)));
@@ -974,14 +980,17 @@ function camera(dt){
     const boost=c.boost?.14:0;fov+=sp/80*.14+boost;
     if(camMode<2){
       let dist=camMode?14.5:7.8,h=camMode?6.2:2.9;if(port){dist*=1.12;h*=1.15}
+      const horiz=Math.max(1.8,dist*Math.cos(pitchOrbit*.65)),vert=Math.max(.55,h+Math.sin(pitchOrbit)*dist*.75);
       if(state==='count'){const k=clamp((countT-.4)/3,0,1);const a=camYaw+k*k*3.6;eye=[c.x-Math.sin(a)*(dist+k*5),h+k*3,c.z-Math.cos(a)*(dist+k*5)]}
-      else eye=[c.x-dx*dist,h,c.z-dz*dist];
-      tar=[c.x+dx*3.5*(1-(state==='count'?1:0)),1.1,c.z+dz*3.5*(1-(state==='count'?1:0))];roll=-c.steer*Math.min(1,sp/40)*.035}
+      else eye=[c.x-dx*horiz,vert,c.z-dz*horiz];
+      tar=[c.x+dx*3.5*(1-(state==='count'?1:0)),1.1-Math.sin(pitchOrbit)*1.8,c.z+dz*3.5*(1-(state==='count'?1:0))];roll=-c.steer*Math.min(1,sp/40)*.035}
     else if(camMode<4){
-      const a=c.h+orbit+look,lx=Math.sin(a),lz=Math.cos(a),fwd=camMode===2?.55:-.15,y=camMode===2?1.5:1.45;
-      eye=[c.x+fx*fwd,y,c.z+fz*fwd];tar=[eye[0]+lx*20,y-(camMode===2?1.6:.6),eye[2]+lz*20];fov+=.05;hide=camMode===3;roll=c.roll*.8;if(camMode===3&&port)oy=.16}
+      const a=c.h+orbit+look,lx=Math.sin(a)*Math.cos(pitchOrbit*.55),lz=Math.cos(a)*Math.cos(pitchOrbit*.55),ly=Math.sin(pitchOrbit*.55);
+      const fwd=camMode===2?.55:-.15,y=camMode===2?1.5:1.45;
+      eye=[c.x+fx*fwd,y,c.z+fz*fwd];tar=[eye[0]+lx*20,y+ly*14-(camMode===2?1.6:.6),eye[2]+lz*20];fov+=.05;hide=camMode===3;roll=c.roll*.8;if(camMode===3&&port)oy=.16}
     else if(camMode===4){
-      eye=[c.x-dx*11,port?44:34,c.z-dz*11];tar=[c.x+dx*7,0,c.z+dz*7];up=[dx,0,dz]}
+      const rad=11+Math.sin(pitchOrbit)*6,alt=(port?44:34)+Math.sin(pitchOrbit)*16;
+      eye=[c.x-dx*rad,Math.max(8,alt),c.z-dz*rad];tar=[c.x+dx*7,0,c.z+dz*7];up=[dx,0,dz]}
     else{
       const i=(Math.round((c.idx+24)/70)*70)%N,p=isCity()?null:at(i,(Math.round(i/70)&1?1:-1)*(WALL+5),6.5);
       eye=isCity()?[RC(clamp(Math.round((c.x+Math.sin(c.h)*40-RC(0))/CELL),0,CN))+8,13,RC(clamp(Math.round((c.z+Math.cos(c.h)*40-RC(0))/CELL),0,CN))+8]:p;tar=[c.x,.8+c.y,c.z];const d=Math.hypot(eye[0]-c.x,eye[2]-c.z);fov=clamp(16/(d+8),.28,1.1)*(port?1.35:1)}
