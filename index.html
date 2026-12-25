@@ -308,30 +308,30 @@ function makeDolmusBadgeTex(){
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
 
-/* İzmir otobüsü (EMRE OTOBÜS - kırmızı/beyaz/siyah cam) */
+/* İzmir otobüsü (EMRE OTOBÜS - fotoğraftaki kırmızı/beyaz/siyah cam) */
 function makeBusTex(){
   const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');
   g.clearRect(0,0,1024,512);
   // Alt gövde beyaz
-  g.fillStyle='#f2f4f7';g.fillRect(0,305,1024,207);
+  g.fillStyle='#f3f4f6';g.fillRect(0,305,1024,207);
   // Kırmızı kuşak
   g.fillStyle='#c91e34';g.fillRect(0,222,1024,86);
-  // Yan eğik kırmızı şeritler (sağdaki fotoğraftaki gibi)
+  // Yan eğik kırmızı şeritler (fotoğraftaki gibi)
   g.fillStyle='#c91e34';
-  g.beginPath();g.moveTo(815,512);g.lineTo(855,222);g.lineTo(885,222);g.lineTo(845,512);g.closePath();g.fill();
-  g.beginPath();g.moveTo(865,512);g.lineTo(905,222);g.lineTo(926,222);g.lineTo(886,512);g.closePath();g.fill();
-  // Koyu cam kuşağı
-  g.fillStyle='#13161d';g.fillRect(28,62,968,162);
+  g.beginPath();g.moveTo(800,512);g.lineTo(845,222);g.lineTo(878,222);g.lineTo(833,512);g.closePath();g.fill();
+  g.beginPath();g.moveTo(855,512);g.lineTo(900,222);g.lineTo(924,222);g.lineTo(879,512);g.closePath();g.fill();
+  // Siyah cam kuşağı
+  g.fillStyle='#101216';g.fillRect(24,56,976,168);
   for(let i=0;i<5;i++){
-    const x=46+i*188;
-    g.fillStyle='#1e2430';g.fillRect(x,76,170,136);
-    g.fillStyle='rgba(255,255,255,.11)';g.beginPath();g.moveTo(x+10,76);g.lineTo(x+62,76);g.lineTo(x+24,212);g.lineTo(x-12,212);g.closePath();g.fill();
+    const x=44+i*188;
+    g.fillStyle='#181c24';g.fillRect(x,70,170,142);
+    g.fillStyle='rgba(255,255,255,.09)';g.beginPath();g.moveTo(x+12,70);g.lineTo(x+60,70);g.lineTo(x+22,212);g.lineTo(x-14,212);g.closePath();g.fill();
   }
   // EMRE OTOBÜS yazısı
   g.fillStyle='#ffffff';
   g.textAlign='center';g.textBaseline='middle';
-  g.font="italic 900 54px 'Russo One',Impact,sans-serif";
-  g.fillText('EMRE OTOBÜS',540,267,620);
+  g.font="italic 900 56px 'Russo One',Impact,sans-serif";
+  g.fillText('EMRE OTOBÜS',512,266,640);
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
 function makeBusFrontTex(){
@@ -378,7 +378,7 @@ function makeBusDecalMesh(){
   return{buf,n:d2.length/5}}
 function makeBusFrontMesh(){
   const d=[];
-  const p0=[-.92,2.44,2.62],p1=[.92,2.44,2.62],p2=[.92,2.04,2.62],p3=[-.92,2.04,2.62];
+  const p0=[-.94,2.46,2.63],p1=[.94,2.46,2.63],p2=[.94,2.04,2.63],p3=[-.94,2.04,2.63];
   const push=(A,u,v)=>d.push(A[0],A[1],A[2],u,v);
   push(p0,0,0);push(p1,1,0);push(p2,1,1);push(p0,0,0);push(p2,1,1);push(p3,0,1);
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);
@@ -404,18 +404,20 @@ function makeDolmus(){
   for(const x of[-.72,.72])m.box(x,.76,2.34,.36,.2,.1,0xfff6c8,1);
   return m.build()}
 function makeBus(){
-  const m=new MB(),dk=0x12151c,gls=0x171c26,wht=0xf2f4f7,red=0xc91e34;
+  const m=new MB(),dk=0x101216,gls=0x141820,wht=0xf3f4f6,red=0xc91e34;
   // Alt gövde beyaz
   m.box(0,.72,0,2.22,.64,5.24,wht);
   // Kırmızı kuşak
   m.box(0,1.22,0,2.24,.44,5.26,red);
-  // Üst gövde / cam bandı
+  // Siyah cam kuşağı
   m.box(0,1.94,0,2.2,1.06,5.16,gls);
-  // Ön & arka dik yüzler
+  // Ön & arka
   m.box(0,.78,2.62,2.2,.78,.18,red);
   m.box(0,1.78,2.58,2.16,1.22,.16,gls);
   m.box(0,.84,-2.62,2.2,.92,.18,red);
   m.box(0,1.88,-2.58,2.16,1.06,.16,gls);
+  // Kırmızı ön köşe dikmeleri
+  for(const x of[-1.08,1.08])m.box(x,1.78,2.62,.14,1.24,.2,red);
   // Tavan & klima ünitesi
   m.box(0,2.54,-.1,2.08,.14,4.9,wht);
   m.box(0,2.74,-.65,1.45,.32,1.95,wht);
