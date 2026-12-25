@@ -222,6 +222,9 @@ void main(){gl_Position=uVP*vec4(p,1.);gl_PointSize=min(s*uScale/gl_Position.w,2
 const TEX=prog(`attribute vec3 p;attribute vec2 t;uniform mat4 uVP;varying vec2 vT;varying vec3 vW;void main(){vT=t;vW=p;gl_Position=uVP*vec4(p,1.);}`,
 `uniform sampler2D uS;uniform vec3 uCam,uFog;uniform float uFogD;varying vec2 vT;varying vec3 vW;
 void main(){float d=length(uCam-vW);gl_FragColor=vec4(mix(texture2D(uS,vT).rgb,uFog,1.-exp(-d*d*uFogD*uFogD)),1.);}`);
+const TEXM=prog(`attribute vec3 p;attribute vec2 t;uniform mat4 uVP,uM;varying vec2 vT;varying vec3 vW;void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vT=t;gl_Position=uVP*w;}`,
+`uniform sampler2D uS;uniform vec3 uCam,uFog;uniform float uFogD;varying vec2 vT;varying vec3 vW;
+void main(){float d=length(uCam-vW);vec4 tex=texture2D(uS,vT);if(tex.a<.15)discard;gl_FragColor=vec4(mix(tex.rgb,uFog,1.-exp(-d*d*uFogD*uFogD)),1.);}`);
 
 /* ---------- matris ---------- */
 function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
@@ -277,6 +280,101 @@ function makeCar(col){
   m.box(0,.34,2.24,1.8,.09,.3,dk);m.box(0,.5,-2.2,1.1,.2,.08,dk);
   for(const x of[-.4,.4])m.box(x,.42,-2.24,.2,.14,.14,0x999999);
   return m.build()}
+
+/* İzmir dolmuşu (sadece ilk baştaki / oyuncu aracı için) */
+function makeDolmusTex(){
+  const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');
+  g.clearRect(0,0,1024,512);
+  // Alt gövde turkuaz (İzmir dolmuş mavisi)
+  g.fillStyle='#0c8c9c';g.fillRect(0,165,1024,347);
+  // Üst tavan beyaz kuşak
+  g.fillStyle='#f3f5f8';g.fillRect(0,0,1024,168);
+  // Orta turuncu şerit
+  g.fillStyle='#f27b14';g.fillRect(0,160,1024,26);
+  // İnce beyaz alt çizgi
+  g.fillStyle='#ffffff';g.fillRect(0,186,1024,6);
+  // Cam bandı
+  g.fillStyle='#141923';g.fillRect(58,86,908,76);
+  for(let i=0;i<6;i++){
+    const x=72+i*148;
+    g.fillStyle='#243144';g.fillRect(x,96,134,56);
+    g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.moveTo(x+8,96);g.lineTo(x+44,96);g.lineTo(x+18,152);g.lineTo(x-8,152);g.closePath();g.fill();
+  }
+  // EMRE MİNİBÜS yazısı
+  g.fillStyle='#071b26';
+  g.textAlign='center';g.textBaseline='middle';
+  g.font="italic 900 72px 'Russo One',Impact,sans-serif";
+  g.fillText('EMRE MİNİBÜS',555,272,820);
+  // Ön/arka tampon beyaz
+  g.fillStyle='#eef1f6';g.fillRect(0,418,86,94);g.fillRect(938,418,86,94);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function makeDolmusBadgeTex(){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+  g.fillStyle='#eef2f7';g.fillRect(0,0,512,128);g.strokeStyle='#141821';g.lineWidth=10;g.strokeRect(5,5,502,118);
+  g.fillStyle='#101520';g.textAlign='center';g.textBaseline='middle';
+  g.font="italic 900 56px 'Russo One',Impact,sans-serif";g.fillText('EMRE MİNİBÜS',256,68,460);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+let DOLMUS_TEX=null,DOLMUS_BADGE=null;
+function makeDolmusDecalMesh(){
+  const d=[];
+  const quad=(a,b,c,d2)=>{
+    const uv=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
+    const pts=[a,b,c,a,c,d2];
+    for(let i=0;i<6;i++)d.push(pts[i][0],pts[i][1],pts[i][2],uv[i][0],uv[i][1]);
+  };
+  // Sol yan panel
+  quad([-1.06,2.18,2.05],[-1.06,2.18,-2.05],[-1.06,.42,-2.05],[-1.06,.42,2.05]);
+  // Sağ yan panel (aynalanmış u ile okunaklı)
+  const d2=[];
+  const addSide=(x,z0,z1,flip)=>{
+    const p0=[x,2.18,z0],p1=[x,2.18,z1],p2=[x,.42,z1],p3=[x,.42,z0];
+    const u0=flip?1:0,u1=flip?0:1;
+    const tri=(A,B,C,uA,vA,uB,vB,uC,vC)=>{d2.push(A[0],A[1],A[2],uA,vA,B[0],B[1],B[2],uB,vB,C[0],C[1],C[2],uC,vC)};
+    if(flip){tri(p0,p1,p2,u0,0,u1,0,u1,1);tri(p0,p2,p3,u0,0,u1,1,u0,1)}
+    else{tri(p1,p0,p3,u1,0,u0,0,u0,1);tri(p1,p3,p2,u1,0,u0,1,u1,1)}
+  };
+  addSide(-1.06,2.05,-2.05,false);
+  addSide(1.06,2.05,-2.05,true);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d2),gl.STATIC_DRAW);
+  return{buf,n:d2.length/5}}
+function makeDolmusBadgeMesh(){
+  const d=[];
+  const p0=[-.55,2.45,1.28],p1=[.55,2.45,1.28],p2=[.55,2.14,1.28],p3=[-.55,2.14,1.28];
+  const push=(A,u,v)=>d.push(A[0],A[1],A[2],u,v);
+  push(p0,0,0);push(p1,1,0);push(p2,1,1);push(p0,0,0);push(p2,1,1);push(p3,0,1);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);
+  return{buf,n:6}}
+let dolmusDecal=null,dolmusBadge=null;
+function makeDolmus(){
+  const m=new MB(),dk=0x14161d,gls=0x152236,wht=0xf3f5f8,tur=0x0c8c9c,orn=0xf27b14;
+  // Alt gövde (turkuaz)
+  m.box(0,.84,0,2.06,.86,4.46,tur);
+  // Turuncu kuşak şeridi
+  m.box(0,1.3,0,2.08,.12,4.48,orn);
+  // Üst gövde & yüksek tavan (beyaz)
+  m.box(0,1.76,0,2.04,.84,4.36,wht);
+  m.box(0,2.18,-.06,1.88,.14,4.08,wht);
+  // Ön burun & cam
+  m.box(0,1.12,2.24,2.02,1.22,.16,tur);
+  m.box(0,1.88,2.18,1.86,.62,.16,gls);
+  // Arka kapı & cam
+  m.box(0,1.12,-2.24,2.02,1.22,.16,tur);
+  m.box(0,1.88,-2.18,1.82,.64,.16,gls);
+  // Yan cam bandı
+  for(const x of[-1.03,1.03])m.box(x,1.78,-.04,.06,.56,4.06,gls);
+  // Tavan klima / ray detayları
+  m.box(0,2.34,-1.35,1.25,.26,1.1,wht);
+  m.box(0,2.31,1.35,.85,.18,.65,wht);
+  for(const x of[-.76,.76])m.box(x,2.31,0,.08,.12,3.4,0xd6dce6);
+  // Ön/arka tampon (beyaz)
+  m.box(0,.44,2.34,2.08,.36,.26,wht);
+  m.box(0,.44,-2.34,2.08,.36,.26,wht);
+  // Aynalar & farlar
+  for(const x of[-1.14,1.14])m.box(x,1.62,1.98,.18,.44,.16,dk);
+  for(const x of[-.72,.72])m.box(x,.76,2.34,.36,.2,.1,0xfff6c8,1);
+  return m.build()}
 function makeTail(col,em){const m=new MB();for(const x of[-.58,.58])m.box(x,.74,-2.23,.46,.15,.06,col,em);return m.build()}
 function makeWheel(){
   const m=new MB(),n=14,P=(x,r,a)=>[x,Math.cos(a)*r,Math.sin(a)*r];
@@ -286,7 +384,7 @@ function makeWheel(){
   for(const x of[-.2,.2])for(let i=0;i<5;i++){const a=i/5*6.2832;m.quad(P(x,.05,a-1.2),P(x,.27,a-.12),P(x,.27,a+.12),P(x,.05,a+1.2),0xdfe6f0)}
   return m.build()}
 const COLORS=[0xe31b23,0x1668ff,0xffc400,0x10b95a,0x8b3dff,0xeef2f8];
-const carMesh=COLORS.map(makeCar),wheelMesh=makeWheel(),tailOff=makeTail(0x8a0d0d,.35),tailOn=makeTail(0xff2a1a,1);
+const carMesh=COLORS.map(makeCar),dolmusMesh=makeDolmus(),wheelMesh=makeWheel(),tailOff=makeTail(0x8a0d0d,.35),tailOn=makeTail(0xff2a1a,1);
 const shadow=(()=>{const d=[],n=20;for(let i=0;i<n;i++){const A=i/n*6.2832,B=(i+1)/n*6.2832;d.push(0,0,0,.55, Math.cos(A)*1.55,0,Math.sin(A)*2.9,0, Math.cos(B)*1.55,0,Math.sin(B)*2.9,0)}
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{buf,n:d.length/4}})();
 
@@ -891,7 +989,6 @@ addEventListener('pointermove',e=>{
   if(fingers.has(e.pointerId)){const k=keyAt(e);if(k)fingers.set(e.pointerId,k);touchKeys()}
   else if(drag&&e.pointerId===drag.id){
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
-    // Sağ sürükleyince sağa, sola sürükleyince sola bakış (360° tam tur)
     orbit=wrapA(orbit-dx*.012);
     orbitPitch=clamp(orbitPitch+dy*.008,-0.65,0.95);
     drag.x=e.clientX;drag.y=e.clientY;
@@ -1032,7 +1129,26 @@ function render(dt){
   for(const c of actors){
     if(c===me&&cam.hide)continue;
     const M=model(c.x,c.y||0,c.z,c.h,c===me?me.tilt:0),body=mul(M,model(0,Math.sin(clock*40+c.phase)*.006*Math.min(1,Math.abs(c.v)/20),0,0,c.pitch,c.roll));
-    draw(carMesh[c.color],body,.55);draw(c.brake?tailOn:tailOff,body);
+    if(c===me){
+      draw(dolmusMesh,body,.45);
+      if(dolmusDecal&&DOLMUS_TEX){
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+        gl.useProgram(TEXM.p);
+        gl.uniformMatrix4fv(TEXM.u.uVP,false,cam.VP);gl.uniformMatrix4fv(TEXM.u.uM,false,body);
+        gl.uniform3fv(TEXM.u.uCam,cam.eye);gl.uniform3fv(TEXM.u.uFog,fog);gl.uniform1f(TEXM.u.uFogD,s.fogd);
+        gl.bindBuffer(gl.ARRAY_BUFFER,dolmusDecal.buf);use(TEXM,[['p',3],['t',2]],5);
+        gl.bindTexture(gl.TEXTURE_2D,DOLMUS_TEX);gl.drawArrays(gl.TRIANGLES,0,dolmusDecal.n);
+        if(dolmusBadge&&DOLMUS_BADGE){
+          gl.bindBuffer(gl.ARRAY_BUFFER,dolmusBadge.buf);use(TEXM,[['p',3],['t',2]],5);
+          gl.bindTexture(gl.TEXTURE_2D,DOLMUS_BADGE);gl.drawArrays(gl.TRIANGLES,0,dolmusBadge.n);
+        }
+        gl.depthMask(true);gl.disable(gl.BLEND);
+        gl.useProgram(LIT.p);gl.uniformMatrix4fv(u.uVP,false,cam.VP);gl.uniform3fv(u.uCam,cam.eye);gl.uniform3fv(u.uSun,sun);gl.uniform3fv(u.uSunC,s.sunc);gl.uniform3fv(u.uAmb,s.amb);gl.uniform3fv(u.uFog,fog);gl.uniform1f(u.uFogD,s.fogd);
+      }
+    }else{
+      draw(carMesh[c.color],body,.55);
+    }
+    draw(c.brake?tailOn:tailOff,body);
     c.spin+=state==='pause'?0:c.v*dt/.43;
     for(const[x,z]of[[-.99,1.45],[.99,1.45],[-.99,-1.42],[.99,-1.42]])draw(wheelMesh,mul(M,model(x,.43,z,z>0?-c.steer*.42:0,c.spin%6.2832,0)),.15)}
   gl.useProgram(TEX.p);gl.uniformMatrix4fv(TEX.u.uVP,false,cam.VP);gl.uniform3fv(TEX.u.uCam,cam.eye);gl.uniform3fv(TEX.u.uFog,fog);gl.uniform1f(TEX.u.uFogD,s.fogd);
@@ -1076,6 +1192,7 @@ function frame(ts){
   await stage(15,'Motor ısıtılıyor…');
   try{await Promise.race([document.fonts.load("128px 'Russo One'",'EMREGİ'),wait(1500)])}catch(e){}
   TEXS={main:makeSign('EMRE GAMES','#0c1022','#ffb400'),ad1:makeSign('TURBO PİST','#c8102e','#ffffff'),ad2:makeSign('GAZA BAS!','#0b57d0','#ffe14d'),gas:makeSign('BG PETROL','#ffffff','#c8102e'),drift:makeSign('DRİFT MEYDANI','#12151f','#ff8a00')};
+  DOLMUS_TEX=makeDolmusTex();DOLMUS_BADGE=makeDolmusBadgeTex();dolmusDecal=makeDolmusDecalMesh();dolmusBadge=makeDolmusBadgeMesh();
   await stage(40,'Şehir kuruluyor…');loadWorld();
   await stage(65,'Trafik yola çıkıyor…');setup();menuRows();
   $('nick').value=nick;$('nick').oninput=()=>{nick=$('nick').value.trim().slice(0,14)||'Oyuncu';try{localStorage.setItem('bg_turbo_isim',nick)}catch(e){}};
