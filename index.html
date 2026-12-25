@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <title>Emre Games - Turbo Pist</title>
 <meta name="claude:search" content="Tarayıcıda oynanan Türkçe 3D araba yarışı oyunu (car racing game). Trafikli bir şehirde diğer oyuncularla online serbest sürüş yapılır ya da pistte botlara karşı ve zamana karşı yarışılır. Motor sesi, drift, nitro ve değişen kamera açıları vardır.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--a:#ffb400;--b:#ff3d3d;--ink:#fff;--panel:rgba(10,14,28,.82);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{width:100%;height:100%;overflow:hidden;background:#05070f;color:var(--ink);font-family:'Exo 2',system-ui,sans-serif;font-weight:700;touch-action:none}
-canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#05070f;color:var(--ink);font-family:'Exo 2',system-ui,sans-serif;font-weight:700;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .screen{position:fixed;inset:0;display:none}
 .screen.on{display:flex}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -53,7 +53,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
 #brand b{display:block;font-size:12px;letter-spacing:4px;color:var(--a)}
 #brand span{font-size:30px}
 .card{pointer-events:auto;width:min(440px,100%);max-height:66vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid #ffffff22;border-radius:20px;padding:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.opts{overflow-y:auto;touch-action:pan-y;min-height:0}
+.opts{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0}
 .row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .touch .kb{display:none}
 .row>label{width:52px;font-size:12px;opacity:.65;flex:none}
@@ -65,7 +65,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
 .go{width:100%;flex:none;font-size:24px;padding:13px;border-radius:14px;background:linear-gradient(90deg,var(--b),#ff7a00);box-shadow:0 5px 0 #8a1b00;margin-bottom:5px;font-style:italic}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a1b00}
 .help{font-size:11px;opacity:.65;text-align:center;font-weight:500;padding-top:6px}
-#nick{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:#ffffff14;border:1px solid #fff3;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text;touch-action:auto}
+#nick{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:#ffffff14;border:1px solid #fff3;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
 #net{padding:0 0 7px;opacity:.9}
 @media (orientation:landscape){#menu{justify-content:flex-end;align-items:flex-start}#menu .card{max-height:calc(100vh - 84px - var(--st));width:min(400px,54vw)}}
 </style>
@@ -90,7 +90,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
 </div>
 
 <style>
-#hud{z-index:5;pointer-events:none;text-shadow:0 2px 4px #000c}
+#hud{z-index:5;pointer-events:none;text-shadow:0 2px 4px #000c;touch-action:none}
 #labels{position:absolute;inset:0;width:100%;height:100%}
 #emo{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:none;gap:4px;pointer-events:auto}
 #emo button{width:34px;height:34px;border-radius:50%;background:var(--panel);font-size:18px}
@@ -114,7 +114,7 @@ h1,h2,.d{font-family:'Russo One',Impact,system-ui,sans-serif;font-weight:400}
 @keyframes zoom{from{transform:scale(2);opacity:0}30%{opacity:1}}
 #wheel{position:absolute;left:0;right:0;bottom:0;height:46%;display:none;overflow:hidden}
 #wheel svg{width:100%;height:100%}
-#pad{position:absolute;inset:0;display:none}
+#pad{position:absolute;inset:0;display:none;touch-action:none}
 .touch #pad{display:block}
 .k{position:absolute;pointer-events:auto;touch-action:none;width:74px;height:74px;border-radius:50%;background:rgba(10,14,28,.55);border:2px solid #fff7;display:flex;align-items:center;justify-content:center;font-size:30px}
 .k.p{background:rgba(255,180,0,.75);transform:scale(.94)}
@@ -343,16 +343,13 @@ function buildWorld(id){
       m.quad(at(i,s*(WALL+.2),.85),at(j,s*(WALL+.2),.85),at(j,s*(WALL+.6),.85),at(i,s*(WALL+.6),.85),0x555a66)}
     if((i%8)<4)q(-.15,.15,.04,0xffd23c,.2)}
   for(let a=0;a<12;a++)for(let b=0;b<2;b++){const l=-HW+a*HW/6,i=b*1;m.quad(at(i,l,.06),at(i,l+HW/6,.06),at(i+1,l+HW/6,.06),at(i+1,l,.06),(a+b)&1?0x111111:0xffffff,.2)}
-  /* start kapısı */
   const s0=S[0];for(const s of[-1,1]){const p=at(0,s*(WALL+1));m.box(p[0],4.5,p[2],.9,9,.9,0x2a2f3f,0,s0.h);m.box(p[0],9.2,p[2],1.1,.5,1.1,0xffb400,.8,s0.h)}
   {const p=at(0,0);m.box(p[0],8.2,p[2],2*WALL+2,2.2,.5,0x161a28,0,s0.h)}
   addSign(TEXS.main,0,0,8.2,17,2);
-  /* tribünler */
   for(const i of[18,40,N-20]){const p=S[i];for(const s of[-1,1]){
     for(let r=0;r<4;r++){const c=at(i,s*(WALL+4+r*1.5));m.box(c[0],.5+r*.45,c[2],1.5,1+r*.9,20,0x8d93a3,0,p.h);
       for(let k=-9;k<=9;k+=1.4){if(rnd()<.2)continue;const x=c[0]+p.tx*k,z=c[2]+p.tz*k;m.box(x,1.3+r*.9,z,.6,.7,.6,[0xff5a5a,0x4aa3ff,0xffd23c,0xffffff,0x9d6bff][rnd()*5|0]);m.box(x,1.83+r*.9,z,.35,.35,.35,0xd9a47a)}}
     const c=at(i,s*(WALL+10.5));m.box(c[0],3,c[2],.4,6,20,0x3a4055,0,p.h);const d=at(i,s*(WALL+7));m.box(d[0],6.3,d[2],8,.3,21,s>0?0x1668ff:0xe31b23,0,p.h)}}
-  /* lambalar, ok tabelaları, reklamlar */
   for(let i=30;i<N;i+=45){const s=(i/45)&1?1:-1,p=at(i,s*(WALL+1.4)),q=at(i,s*(WALL-.2));m.box(p[0],3.6,p[2],.22,7.2,.22,0x6a7080);m.box(q[0],7.2,q[2],1.7,.18,.3,0x6a7080,0,S[i].h);m.box(q[0],7.03,q[2],.8,.16,.5,0xffe9a8,1,S[i].h)}
   let last=-99;
   for(let i=0;i<N;i+=9){const k=S[i].k;if(Math.abs(k)<.016||i-last<9)continue;last=i;
@@ -361,7 +358,6 @@ function buildWorld(id){
     const fx=c[0]-p.nx*out*.15,fz=c[2]-p.nz*out*.15,V=(a,b)=>[fx+p.tx*a,1.9+b,fz+p.tz*a];
     for(const o of[-.6,.5]){m.quad(V(o-.4,.65),V(o,.65),V(o+.45,0),V(o+.05,0),0xffc400,.9);m.quad(V(o+.05,0),V(o+.45,0),V(o,-.65),V(o-.4,-.65),0xffc400,.9)}}
   [[120,TEXS.ad1],[300,TEXS.ad2],[520,TEXS.main],[700,TEXS.ad1]].forEach(([i,t],n)=>{const s=n&1?1:-1,l=s*(WALL+4);for(const o of[-4,4]){const p=at(i,l+o);m.box(p[0],2,p[2],.3,4,.3,0x444a58)}const c=at(i,l);m.box(c[0],4.6,c[2],10.4,2.9,.4,0x10121a,0,S[i].h);addSign(t,i,l,4.6,10,2.5)});
-  /* ağaç, kaya, bina */
   const free=(x,z,d)=>{for(let i=0;i<N;i+=4){const a=S[i].x-x,b=S[i].z-z;if(a*a+b*b<d*d)return false}return true};
   for(let k=0,n=0;k<2600&&n<520;k++){const x=x0-110+rnd()*(x1-x0+220),z=z0-110+rnd()*(z1-z0+220);if(!free(x,z,WALL+13))continue;n++;
     const s=.8+rnd()*.9,r=rnd();
@@ -666,7 +662,6 @@ function buildCity(){
   for(let k=-E;k<E-1;k+=13){const c=(Math.round((k+E)/13)&1)?0xd92d2d:0xe9ecf2;for(const s of[-E,E]){m.box(k+6.5,.6,s,13,1.2,.8,c);m.box(s,.6,k+6.5,.8,1.2,13,c)}}
   for(let i=0;i<260;i++){const a=rnd()*6.2832,R=EDGE*1.45+rnd()*110,x=Math.cos(a)*R,z=Math.sin(a)*R;if(Math.max(Math.abs(x),Math.abs(z))>EDGE+10){m.cone(x,0,z,.4,.3,2,5,0x6b4423);m.cone(x,1.6,z,3,0,6,7,0x267a3c)}}
   for(let i=0;i<34;i++){const a=i/34*6.2832+rnd()*.1,R=640+rnd()*140,h=70+rnd()*110,x=Math.cos(a)*R,z=Math.sin(a)*R;m.cone(x,-2,z,h*1.15,h*.22,h*.78,7,0x5d6f8a,a);m.cone(x,h*.78-2,z,h*.22,0,h*.22,7,0xeef3fb,a)}
-  /* trafik ışıkları: her durum için ayrı lamba ağı */
   const L=[new MB(),new MB(),new MB(),new MB()],G=0x2dff6a,Y=0xffc400,R_=0xff2a1a,COL=[[G,R_],[Y,R_],[R_,G],[R_,Y]];
   for(let i=1;i<CN;i++)for(let j=1;j<CN;j++)for(let d=0;d<4;d++){
     const[fx,fz]=DIRS[d],rx=-fz,rz=fx,px=RC(i)+fx*9.8+rx*9.8,pz=RC(j)+fz*9.8+rz*9.8,hx=px-rx*2.4,hz=pz-rz*2.4;
@@ -703,7 +698,6 @@ function cityPhysics(c,dt,ox,oz){
   if(Math.abs(c.x)>lim){c.x=Math.sign(c.x)*lim;crash(c,Math.abs(c.vx));c.vx*=-.3}
   if(Math.abs(c.z)>lim){c.z=Math.sign(c.z)*lim;crash(c,Math.abs(c.vz));c.vz*=-.3}
   c.off=city.parks.some(p=>c.x>p[0]&&c.x<p[2]&&c.z>p[1]&&c.z<p[3])}
-/* başka bir arabaya çarpma: yalnızca bizim arabamız itilir */
 function bump(a,b){
   if(Math.abs(a.y-(b.y||0))>1.6)return false;
   const fx=Math.sin(a.h),fz=Math.cos(a.h),dx=b.x-a.x,dz=b.z-a.z,fwd=dx*fx+dz*fz,side=-dx*fz+dz*fx;
@@ -714,7 +708,6 @@ function bump(a,b){
   const rel=a.vx*nx+a.vz*nz-((b.v||0)*(Math.sin(b.h)*nx+Math.cos(b.h)*nz));
   if(rel>0){a.vx-=nx*rel*.9;a.vz-=nz*rel*.9;crash(a,rel)}
   return true}
-/* trafik */
 const lanePt=(i,j,d,along)=>{const[fx,fz]=DIRS[d];return[RC(i)+fx*along-fz*4.5,RC(j)+fz*along+fx*4.5]};
 const okDir=(i,j,d)=>{const x=i+DIRS[d][0],z=j+DIRS[d][1];return x>=0&&x<=CN&&z>=0&&z<=CN};
 function legStraight(t){t.turn=false;t.a=lanePt(t.i,t.j,t.d,9);t.b=lanePt(t.i+DIRS[t.d][0],t.j+DIRS[t.d][1],t.d,-9);t.ctl=[(t.a[0]+t.b[0])/2,(t.a[1]+t.b[1])/2];t.len=CELL-18}
@@ -869,11 +862,26 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyP'||e.code==='Escape')pause(state!=='pause');
   if(e.code==='Enter'&&state==='menu')startRace()});
 addEventListener('keyup',e=>{if(KEYS[e.code])key[KEYS[e.code]]=0});
+
+/* ---------- Safari zoom & dokunmatik kontrol ---------- */
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  if(e.target&&e.target.tagName==='INPUT')return;
+  const now=Date.now();
+  if(now-lastTouchEnd<=300)e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+for(const ev of['gesturestart','gesturechange','gestureend']){
+  document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+}
+$('pad').addEventListener('touchstart',e=>{e.preventDefault()},{passive:false});
+$('pad').addEventListener('touchmove',e=>{e.preventDefault()},{passive:false});
+
 const fingers=new Map();
 function touchKeys(){const on=new Set(fingers.values());document.querySelectorAll('.k').forEach(b=>{const k=b.dataset.k,v=on.has(k);if(v||b.classList.contains('p'))key[k]=v?1:0;b.classList.toggle('p',v)})}
 const keyAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset?el.dataset.k:null};
-$('pad').addEventListener('pointerdown',e=>{const k=e.target.dataset.k;if(!k)return;e.preventDefault();A.init();try{e.target.releasePointerCapture(e.pointerId)}catch(_){}fingers.set(e.pointerId,k);touchKeys()});
-addEventListener('pointermove',e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,keyAt(e));touchKeys()}
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('.k');const k=b&&b.dataset?b.dataset.k:null;if(!k)return;e.preventDefault();A.init();try{b.setPointerCapture(e.pointerId)}catch(_){}fingers.set(e.pointerId,k);touchKeys()});
+addEventListener('pointermove',e=>{if(fingers.has(e.pointerId)){const k=keyAt(e);if(k)fingers.set(e.pointerId,k);touchKeys()}
   else if(drag&&e.pointerId===drag.id){orbit=wrapA(orbit+(e.clientX-drag.x)*.01);drag.x=e.clientX;orbitHold=1.5}});
 const lift=e=>{if(fingers.delete(e.pointerId))touchKeys();if(drag&&drag.id===e.pointerId)drag=null};
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
