@@ -1576,5 +1576,70 @@ step=function(dt){
 };
 menuRows();
 </script>
+<!-- TURBO PİST ARAYÜZ PRO -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap');
+:root{--a:#ff8a1f;--b:#ff4d1a;--t:#22d3e0;--g:rgba(7,19,28,.86);--c:#f4f7fa}
+body{font-family:'Barlow',system-ui,sans-serif}
+.d,h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;font-weight:800}
+#brand{transform:skewX(-6deg);border-left:8px solid var(--a);padding-left:12px}
+#brand b{color:var(--t)}
+#brand span{display:block;font-size:44px;line-height:.95;background:none;color:var(--c);filter:none;text-shadow:0 4px 18px #000a}
+#menu .card{background:var(--g);border:1px solid #ffffff1c;border-top:4px solid var(--t);border-radius:8px 28px 8px 8px;padding:14px;box-shadow:0 24px 60px #000a}
+#menu .card::before{display:none}
+#menu .row>label{color:#8fb8c4}
+#menu .seg,#nick{background:#ffffff0d;border-radius:8px}
+#menu .seg button{border-radius:6px;font-weight:700}
+#menu .seg button.sel{background:var(--c);color:#07131c;box-shadow:inset 0 -3px 0 var(--a)}
+#menu .big .seg{background:none}
+#menu .big .seg button{background:#ffffff0d;border-radius:6px 16px 6px 6px;box-shadow:inset 0 0 0 1px #ffffff17}
+#menu .big .seg button.sel{background:linear-gradient(160deg,#12616f,#0b3340);color:#fff;box-shadow:inset 0 0 0 2px var(--t),0 0 18px #22d3e055}
+#menu:not(.ayar) .ek{display:none!important}
+#ayarBtn{flex:none;padding:8px;margin-bottom:8px;color:#8fb8c4;border-top:1px solid #ffffff1a}
+#menu .go{font:italic 800 30px 'Barlow Condensed',sans-serif;background:linear-gradient(100deg,#ff4d1a,#ff9a1f);border:0;border-radius:6px 22px 6px 6px;box-shadow:0 5px 0 #92300a,0 12px 30px #ff6a1f55}
+#hud::before{background:radial-gradient(ellipse,transparent 62%,#02101899)}
+#info{background:var(--g);border-left:5px solid var(--a);border-radius:4px 18px 4px 4px;min-width:130px}
+#pos{color:var(--c);font-size:40px}
+#time{font-size:26px;color:var(--t)}
+#tools button,#emo button{background:var(--g);border-radius:8px;border-color:#ffffff24}
+#map{background:var(--g);border:1px solid #22d3e088;border-radius:50%}
+#speed{filter:drop-shadow(0 6px 16px #000a)}
+.k{background:#07131c99;border:2px solid #ffffff55;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:none}
+#kG{border-color:var(--t)}#kB{border-color:var(--b)}#kN{border-color:var(--a)}
+.k.p{background:var(--c);color:#07131c}
+#msg,#count{text-shadow:0 5px 0 #07131c,0 0 30px #000;color:var(--c)}
+.modal{background:#02101899}
+.modal .card{background:var(--g);border:1px solid #ffffff1c;border-top:4px solid var(--a);border-radius:8px 28px 8px 8px;padding:20px;box-shadow:0 24px 60px #000a}
+.modal h2{color:var(--c);font-size:40px}
+.modal .go,#tap{border-radius:6px 22px 6px 6px}
+.alt{border-radius:6px}
+#load{background:linear-gradient(165deg,#0d3a49,#040b12 65%)}
+.logo{background-image:linear-gradient(100deg,#fff 40%,#22d3e0 50%,#fff 60%)}
+.title{color:var(--a);text-shadow:none}
+.bar{border:0;background:#ffffff1a;border-radius:2px;height:6px}
+</style>
+<script>
+{
+const kart=document.querySelector('#menu .card'),ab=document.createElement('button');
+for(const e of[...['sky','laps','diff','auto'].map(k=>document.querySelector('[data-o='+k+']')),$('mSound')])e.closest('.row').classList.add('ek');
+ab.id='ayarBtn';ab.textContent='⚙ Ayarları aç';
+ab.onclick=()=>{const a=$('menu').classList.toggle('ayar');ab.textContent=a?'⚙ Ayarları kapat':'⚙ Ayarları aç';A.init();A.fx('click')};
+kart.insertBefore(ab,$('start'));
+const eski=hud;
+hud=function(){
+  eski();
+  const g=sg,r=clamp(me.rpm,0,1),bas=2.356,tur=4.712;
+  g.clearRect(0,0,340,340);
+  g.beginPath();g.arc(170,170,166,0,7);g.fillStyle='rgba(7,19,28,.82)';g.fill();
+  for(let i=0;i<36;i++){const a=bas+tur*i/36;g.beginPath();g.arc(170,170,146,a,a+.095);g.lineWidth=22;
+    g.strokeStyle=i/36<r?(i>29?'#ff4d1a':i>22?'#ff8a1f':'#22d3e0'):'#ffffff1c';g.stroke()}
+  g.lineWidth=6;
+  for(const[v,c]of[[1,'#ffffff18'],[me.nitro,'#f4f7fa']]){g.beginPath();g.arc(170,170,121,bas,bas+tur*v);g.strokeStyle=c;g.stroke()}
+  g.textAlign='center';g.fillStyle='#f4f7fa';g.font="italic 800 138px 'Barlow Condensed',sans-serif";
+  g.fillText(Math.round(Math.abs(me.v)*3.6),164,208);
+  g.font="600 30px 'Barlow Condensed',sans-serif";g.fillStyle='#8fb8c4';g.fillText('km/s',170,244);
+  g.fillStyle='#ff8a1f';g.font="800 58px 'Barlow Condensed',sans-serif";g.fillText(me.v<-.5?'R':me.gear,170,308)};
+}
+</script>
 </body>
 </html>
