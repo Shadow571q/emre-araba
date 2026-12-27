@@ -1763,5 +1763,35 @@ f.onchange=async()=>{const t=f.files[0];if(!t)return;const P=[],Y=[];
 satir('Blender',f);
 }
 </script>
+<script>
+{
+/* BMW 320: lacivert sedan, EMRE plaka. Menüde Sedan'ın yerine */
+VEH.bmw={n:'BMW',i:'🚘',v:50,a:17,g:9.6,s:[1,.7,.98,1.46,-1.6,-1,.25,1.15,.28]};
+for(const k of['city','free']){const L=KATEGORI[k],i=L.indexOf('sedan');if(i>=0)L[i]='bmw'}
+const bmw=(()=>{const m=new MB(),mavi=0x142d6e,cam=0x1b2a44,dk=0x101218,krom=0xc9ced8;
+  m.loft([[-2.2,.9,.84,.4,.98],[-1.6,1,.93,.28,1.01],[.8,1,.9,.28,.94],[1.7,1,.88,.28,.82],[2.28,.84,.7,.36,.7]],(i,j)=>j===0&&i>=0?dk:mavi);
+  m.loft([[-1.6,.86,.76,.93,1.02],[-1,.86,.66,.93,1.46],[.25,.86,.66,.93,1.46],[1.15,.82,.74,.88,.95]],(i,j)=>i===1&&j===2?mavi:cam);
+  m.box(0,1.51,-.8,.07,.1,.28,mavi);m.box(0,1,-2.2,1.6,.05,.08,mavi);
+  for(const s of[-1,1]){m.box(s*1.08,1.05,.9,.22,.14,.14,mavi);m.box(s*.99,.86,-.1,.05,.05,.24,krom);m.box(s*.99,.86,-.95,.05,.05,.24,krom);
+    m.box(s*.86,.93,-.45,.03,.55,.09,dk);m.box(s*.62,.64,2.27,.4,.12,.08,0xfff6c8,1);m.box(s*.66,.5,-2.215,.34,.05,.04,0xa01212,.4)}
+  m.box(0,.4,-2.2,1.66,.13,.08,dk);
+  for(const x of[.46,.68]){m.box(x,.34,-2.27,.18,.15,.14,krom);m.box(x,.34,-2.345,.12,.09,.01,0x050505)}
+  /* plaka: arkadan bakınca soldan sağa okunur (+x solda) */
+  m.box(0,.76,-2.215,.84,.21,.03,0xf4f4f4,.55);m.box(.375,.76,-2.235,.08,.2,.012,0x1668ff,.5);
+  let kol=0;
+  for(const harf of[['111','100','110','100','111'],['10001','11011','10101','10001','10001'],['110','101','110','101','101'],['111','100','110','100','111']]){
+    harf.forEach((satir,r)=>[...satir].forEach((b,c)=>{if(b==='1')m.box(.27-(kol+c)*.036,.822-r*.031,-2.236,.037,.032,.012,0x08080a,.6)}));
+    kol+=harf[0].length+1}
+  return m.build()})();
+const stop=(c,em)=>{const m=new MB();for(const s of[-1,1]){m.box(s*.69,.93,-2.205,.42,.13,.07,c,em);m.box(s*.58,.85,-2.21,.2,.07,.06,c,em)}return m.build()};
+const stopKapali=stop(0xb01515,.45),stopAcik=stop(0xff2a1a,1);
+const eskiArac=vehMesh;vehMesh=(k,ci)=>k==='bmw'?bmw:eskiArac(k,ci);
+const eskiCiz=draw;let sonBmw=false;
+draw=function(mesh,M,spec){
+  if(sonBmw&&(mesh===tailOn||mesh===tailOff)){sonBmw=false;return eskiCiz(mesh===tailOn?stopAcik:stopKapali,M,spec)}
+  sonBmw=mesh===bmw;eskiCiz(mesh,M,sonBmw?.6:spec)};
+menuRows();
+}
+</script>
 </body>
 </html>
