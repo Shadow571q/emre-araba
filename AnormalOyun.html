@@ -868,5 +868,440 @@ endDay = function () {
   }
 };
 </script>
+<script>
+// ========== 6. PARÇA: Joystick, animasyonlar, yeni mekanikler ==========
+// ---------- Büyük joystick ----------
+$('pad').style.display = 'none';
+$('counter').style.width = 'min(calc(100vw - 196px), 320px)';
+const joy = { x: 0, y: 0 };
+const stick = document.createElement('div');
+stick.style.cssText = 'position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);width:156px;height:156px;border-radius:50%;background:rgba(242,239,230,.22);border:3px solid rgba(242,239,230,.7);touch-action:none';
+const knob = document.createElement('div');
+knob.style.cssText = 'position:absolute;left:40px;top:40px;width:70px;height:70px;border-radius:50%;background:var(--panel)';
+stick.appendChild(knob);
+document.body.insertBefore(stick, $('toast'));
+function moveStick(e) {
+  const r = stick.getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width / 2) / 55;
+  let y = (e.clientY - r.top - r.height / 2) / 55;
+  const len = Math.max(1, Math.hypot(x, y));
+  joy.x = x / len;
+  joy.y = -y / len;
+  knob.style.transform = 'translate(' + joy.x * 45 + 'px,' + -joy.y * 45 + 'px)';
+}
+function dropStick() {
+  joy.x = joy.y = 0;
+  knob.style.transform = '';
+}
+stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); moveStick(e); };
+stick.onpointermove = e => stick.hasPointerCapture(e.pointerId) && moveStick(e);
+stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = dropStick;
+// ---------- Yürüyüş: kafa sallanması, eller, ayak sesi ----------
+let walkPhase = 0, walkAmount = 0, lastStep = 0;
+movePlayer = function (dt) {
+  let f = (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + joy.y;
+  let r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + joy.x;
+  const len = Math.max(1, Math.hypot(f, r));
+  f /= len;
+  r /= len;
+  const sp = 4.5 * (1 + S.up.shoes * 0.3) * dt;
+  const x = player.x + (-Math.sin(yaw) * f + Math.cos(yaw) * r) * sp;
+  const z = player.z + (-Math.cos(yaw) * f - Math.sin(yaw) * r) * sp;
+  if (!blocked(x, player.z)) player.x = x;
+  if (!blocked(player.x, z)) player.z = z;
+  const amount = Math.min(1, Math.hypot(f, r));
+  walkAmount += (amount - walkAmount) * Math.min(1, dt * 10);
+  walkPhase += dt * 10 * amount;
+  const step = Math.floor(walkPhase / Math.PI);
+  if (step !== lastStep) {
+    lastStep = step;
+    beep(step % 2 ? 75 : 65, 0.05);
+  }
+};
+scene.add(camera);
+camera.layers.enable(1);
+const hands = [-1, 1].map(side => {
+  const h = new THREE.Group();
+  box(0.09, 0.09, 0.34, 0x2f6f5a, 0, 0, 0.08, h);
+  ball(0.055, 0xd9a066, 0, 0, -0.12, h);
+  h.traverse(m => m.layers.set(1));
+  h.userData.side = side;
+  camera.add(h);
+  return h;
+});
+const drawMain = renderer.render;
+renderer.render = function (sc, cam) {
+  cam.position.y += Math.abs(Math.sin(walkPhase)) * 0.09 * walkAmount;
+  const spread = Math.min(0.32, camera.aspect * 0.4);
+  hands.forEach(h => {
+    const s = Math.sin(walkPhase) * h.userData.side * walkAmount;
+    h.position.set(h.userData.side * spread, -0.34 + s * 0.04, -0.6 - s * 0.1);
+    h.rotation.x = 0.25 + s * 0.2;
+  });
+  drawMain(sc, cam);
+};
+// ---------- Müşteri yürüyüşü: ayakkabı, zıplama, eğilme ----------
+const plainPerson = makePerson;
+makePerson = function (anomaly) {
+  const p = plainPerson(anomaly);
+  p.legs.forEach(l => box(0.24, 0.12, 0.38, 0x15181d, 0, -0.7, 0.06, l));
+  p.seed = Math.random() * 6;
+  return p;
+};
+// ---------- Kedi ----------
+const cat = new THREE.Group();
+box(0.28, 0.26, 0.6, 0xd9822b, 0, 0.36, 0, cat);
+ball(0.17, 0xd9822b, 0, 0.55, 0.36, cat);
+[-0.09, 0.09].forEach(x => box(0.07, 0.11, 0.05, 0xb5651d, x, 0.73, 0.36, cat));
+const tail = box(0.07, 0.45, 0.07, 0xb5651d, 0, 0.62, -0.32, cat);
+const paws = [[-0.1, 0.2], [0.1, 0.2], [-0.1, -0.2], [0.1, -0.2]].map(([x, z]) => box(0.08, 0.24, 0.08, 0xb5651d, x, 0.12, z, cat));
+cat.position.set(2.5, 0, -4);
+scene.add(cat);
+let catGoal = [2.5, 5], catRest = 0, petWait = 0;
+function moveCat(dt, t) {
+  tail.rotation.z = Math.sin(t * 3) * 0.4;
+  petWait -= dt;
+  if ((catRest -= dt) > 0) return paws.forEach(p => (p.rotation.x = 0));
+  const dx = catGoal[0] - cat.position.x, dz = catGoal[1] - cat.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.1) {
+    catGoal = [1.5 + Math.random() * 2, -8 + Math.random() * 15];
+    catRest = 2 + Math.random() * 4;
+    return;
+  }
+  cat.position.x += (dx / d) * dt;
+  cat.position.z += (dz / d) * dt;
+  cat.rotation.y = Math.atan2(dx, dz);
+  paws.forEach((p, i) => (p.rotation.x = Math.sin(t * 9 + (i % 3 ? Math.PI : 0)) * 0.5));
+}
+// ---------- Kir ve temizlik ----------
+let dirt = [];
+const plainLeave = leave;
+leave = function (p) {
+  plainLeave(p);
+  if (dirt.length >= 6 || Math.random() > 0.35) return;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.45, 9), new THREE.MeshBasicMaterial({ color: 0x5a3f28 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(p.g.position.x, 0.03, p.g.position.z);
+  scene.add(m);
+  dirt.push(m);
+};
+// ---------- Görevler ----------
+const TASKS = { serve: 'Satış', catch: 'Anormal yakala', stock: 'Ürün diz', clean: 'Kir temizle' };
+const GOALS = { serve: 5, catch: 2, stock: 10, clean: 2 };
+let task = { type: 'serve', done: 0 };
+function progress(type, n = 1) {
+  if (task.type !== type || task.done >= GOALS[type]) return;
+  task.done = Math.min(GOALS[type], task.done + n);
+  if (task.done === GOALS[type]) {
+    S.money += 60;
+    toast('Görev tamam! +60 ₺');
+    beep(990, 0.3);
+  }
+}
+const taskDecide = decide;
+decide = function (sell) {
+  const p = queue[0], caught = S.caught;
+  taskDecide(sell);
+  if (!p || queue[0] === p) return;
+  if (S.caught > caught) progress('catch');
+  else if (sell && !p.anomaly) progress('serve');
+};
+const plainRestock = restock;
+restock = function (s) {
+  const before = s.stock;
+  plainRestock(s);
+  if (s.stock > before) progress('stock', s.stock - before);
+};
+// ---------- Kediyi sev / kiri sil ----------
+canvas.addEventListener('pointerup', e => {
+  if (!running || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+  const spot = ray.intersectObjects(dirt)[0];
+  if (spot && spot.distance < 5) {
+    scene.remove(spot.object);
+    dirt.splice(dirt.indexOf(spot.object), 1);
+    S.rep = Math.min(100, S.rep + 2);
+    toast('Yer tertemiz. +2 itibar');
+    progress('clean');
+  } else if (ray.intersectObject(cat, true).length && petWait <= 0) {
+    petWait = 20;
+    catRest = 3;
+    S.san = Math.min(100, S.san + 6);
+    toast('Mırrr… Akıl +6');
+    beep(700, 0.4);
+  }
+});
+// ---------- Harita, duraklat, ses ----------
+const map = document.createElement('canvas');
+map.width = map.height = 110;
+map.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 84px);border-radius:8px;background:rgba(20,27,34,.85);pointer-events:none';
+document.body.insertBefore(map, $('toast'));
+phone.style.top = 'calc(env(safe-area-inset-top,0px) + 204px)';
+const mc = map.getContext('2d');
+function dot(x, z, color, size = 6) {
+  mc.fillStyle = color;
+  mc.fillRect((x + 10) * 5.5 - size / 2, (z + 10) * 5.5 - size / 2, size, size);
+}
+function drawMap() {
+  mc.clearRect(0, 0, 110, 110);
+  shelves.forEach(s => dot(s.x, s.z, s.stock < 4 ? '#ff5a4f' : '#6fcf97', 12));
+  dot(6, 4, '#8a5a3b', 12);
+  dirt.forEach(d => dot(d.position.x, d.position.z, '#b08050', 5));
+  people.forEach(p => dot(p.g.position.x, p.g.position.z, '#ffffff'));
+  dot(cat.position.x, cat.position.z, '#f2a33c', 5);
+  dot(player.x, player.z, '#ffd978', 8);
+  dot(player.x - Math.sin(yaw), player.z - Math.cos(yaw), '#ffd978', 4);
+}
+function chip(tag) {
+  const e = document.createElement(tag);
+  e.className = 'st';
+  if (tag === 'button') e.style.cssText = 'padding:4px 9px;font-size:13px;border-radius:4px';
+  $('hud').appendChild(e);
+  return e;
+}
+const taskChip = chip('span'), pauseBtn = chip('button'), soundBtn = chip('button');
+let muted = false, paused = false;
+pauseBtn.textContent = 'Duraklat';
+soundBtn.textContent = 'Ses açık';
+pauseBtn.onclick = () => {
+  if ($('screen').style.display !== 'none') return;
+  paused = !paused;
+  running = !paused;
+  pauseBtn.textContent = paused ? 'Devam et' : 'Duraklat';
+};
+soundBtn.onclick = () => {
+  muted = !muted;
+  soundBtn.textContent = muted ? 'Ses kapalı' : 'Ses açık';
+};
+const plainBeep = beep;
+beep = (f, len) => muted || plainBeep(f, len);
+// ---------- Gün başı ve güncelleme ----------
+const plainStart = startDay;
+startDay = function () {
+  dirt.forEach(d => scene.remove(d));
+  dirt = [];
+  task = { type: pick(Object.keys(TASKS).filter(k => k !== 'clean')), done: 0 };
+  if (Math.random() < 0.25) task.type = 'clean';
+  paused = false;
+  pauseBtn.textContent = 'Duraklat';
+  dropStick();
+  plainStart();
+};
+const plainUpdate = update;
+update = function (dt, t) {
+  moveCat(dt, t);
+  if (dirt.length >= 4) S.rep -= dt * 0.4;
+  plainUpdate(dt, t);
+  people.forEach(p => {
+    const moving = p.moving;
+    if (p.anomaly !== 'float') p.body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.07 : Math.sin(t * 2 + p.seed) * 0.012;
+    p.body.rotation.x = moving ? 0.07 : 0;
+    p.body.rotation.z = moving ? Math.sin(t * 8) * 0.035 : 0;
+  });
+  taskChip.textContent = TASKS[task.type] + ' ' + task.done + '/' + GOALS[task.type];
+  drawMap();
+};
+</script>
+<script>
+// ========== 7. PARÇA: Gerçekçi görüntü, ayrıntılı müşteriler, zorluk ==========
+// ---------- Prosedürel dokular ----------
+const SIZE = 128, texCache = {}, matCache = {};
+const HEIGHTS = {
+  tile: (x, y) => (x % 64 < 2 || y % 64 < 2 ? 0.2 : 0.9 + Math.random() * 0.08),
+  plaster: (x, y) => 0.75 + Math.sin(x * 0.2) * Math.sin(y * 0.17) * 0.08 + Math.random() * 0.12,
+  wood: (x, y) => 0.65 + Math.sin(x * 0.3 + Math.sin(y * 0.05) * 3) * 0.25 + Math.random() * 0.08,
+  metal: (x, y) => 0.85 + Math.sin(y * 2.7) * 0.06 + Math.random() * 0.05,
+  cloth: (x, y) => ((x % 4 < 2) !== (y % 4 < 2) ? 0.95 : 0.7),
+  skin: () => 0.85 + Math.random() * 0.15
+};
+function paint(fn) {
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  const g = c.getContext('2d');
+  const img = g.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) img.data.set([...fn(x, y), 255], (y * SIZE + x) * 4);
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function textures(kind) {
+  if (texCache[kind]) return texCache[kind];
+  const h = [];
+  for (let i = 0; i < SIZE * SIZE; i++) h.push(HEIGHTS[kind](i % SIZE, Math.floor(i / SIZE)));
+  const at = (x, y) => h[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)];
+  const rough = { tile: 0.35, plaster: 0.95, wood: 0.6, metal: 0.4, cloth: 1, skin: 0.6 }[kind];
+  const set = {
+    map: paint((x, y) => Array(3).fill(255 * (0.7 + 0.3 * at(x, y)))),
+    normalMap: paint((x, y) => {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 1.5, dy = (at(x, y + 1) - at(x, y - 1)) * 1.5;
+      const n = Math.hypot(dx, dy, 1);
+      return [-dx / n, dy / n, 1 / n].map(v => 128 + v * 127);
+    }),
+    roughnessMap: paint((x, y) => Array(3).fill(255 * Math.min(1, rough * (1.3 - 0.35 * at(x, y)))))
+  };
+  const repeat = { tile: 1, plaster: 3, wood: 1, metal: 1, cloth: 4, skin: 2 }[kind];
+  Object.values(set).forEach(t => t.repeat.set(repeat, repeat));
+  return (texCache[kind] = set);
+}
+// Yüzey altı saçılımı taklidi: ten kenarlarında sıcak kızıllık
+function scatter(material) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nfloat rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.35, 0.07, 0.04) * (0.25 + rim);');
+  };
+  material.customProgramCacheKey = () => 'skin';
+}
+const KINDS = {
+  tile: [0xd9d4c5, 0xb9c2bd],
+  plaster: [0x6f8f88, 0x7d9c94, 0x3b4650, 0xcfc7b0],
+  wood: [0x8a5a3b, 0x9b5a3c],
+  metal: [0x59616b, 0x3d444d, 0x33383f, 0x9aa3ad, 0x2d3a48],
+  skin: [0xf1c7a3, 0xd9a066, 0xa8744f, 0x7b5138, 0xe9edf0]
+};
+function upgrade(root, fallback, casts) {
+  root.traverse(m => {
+    if (!m.isMesh || !m.material.isMeshLambertMaterial) return;
+    const color = m.material.color.getHex();
+    const kind = Object.keys(KINDS).find(k => KINDS[k].includes(color)) || fallback;
+    const key = kind + color;
+    if (!matCache[key]) {
+      matCache[key] = new THREE.MeshStandardMaterial({ color, ...textures(kind), roughness: 1, metalness: kind === 'metal' ? 0.35 : 0 });
+      if (kind === 'skin') scatter(matCache[key]);
+    }
+    m.material = matCache[key];
+    const size = m.geometry.parameters;
+    m.castShadow = casts && !(size.width > 7 || size.depth > 7);
+    m.receiveShadow = true;
+  });
+}
+// ---------- Yumuşak yönlü gölge ----------
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const sun = new THREE.DirectionalLight(0xffefd6, 0.55);
+sun.position.set(5, 12, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15 });
+sun.shadow.bias = -0.001;
+scene.add(sun);
+upgrade(scene, 'plaster', true);
+const plainPower = power;
+power = on => {
+  plainPower(on);
+  sun.intensity = on ? 0.55 : 0;
+};
+// ---------- Ortam örtülmesi (temas gölgeleri) ----------
+const blob = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0,0,0,.65)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+function occlude(w, d, x, z) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.015, z);
+  scene.add(m);
+}
+SPOTS.forEach(([x, z]) => occlude(4.6, 2.4, x, z));
+occlude(2.4, 4.8, 6, 4);
+occlude(6, 2.2, 5.5, -9.3);
+occlude(28, 2, 0, -9.9);
+occlude(2, 28, -9.9, 0);
+occlude(2, 28, 9.9, 0);
+// ---------- Ayrıntılı müşteriler ----------
+const simplePerson = makePerson;
+makePerson = function (anomaly) {
+  const p = simplePerson(anomaly);
+  const head = p.head;
+  const skin = head.children[0].material.color.getHex();
+  p.eyes = head.children.filter(m => [0.035, 0.055].includes(m.geometry.parameters.radius));
+  p.mouth = head.children.find(m => m.geometry.parameters.width === 0.14);
+  p.eyes.forEach(e => {
+    ball(0.05, 0xf4f1ea, e.position.x, e.position.y, 0.228, head);
+    box(0.1, 0.022, 0.03, 0x2a1c14, e.position.x, e.position.y + 0.07, 0.262, head);
+  });
+  [-0.27, 0.27].forEach(x => ball(0.06, skin, x, 0, 0, head));
+  ball(0.045, skin, 0, -0.04, 0.275, head);
+  const hair = pick([0x231a14, 0x6b4326, 0xc9a35b, 0x999999]);
+  const style = pick(['short', 'long', 'bun', 'cap']);
+  if (style === 'long') box(0.5, 0.45, 0.14, hair, 0, -0.04, -0.22, head);
+  if (style === 'bun') ball(0.13, hair, 0, 0.22, -0.23, head);
+  if (style === 'cap') box(0.42, 0.04, 0.22, 0xc23b3b, 0, 0.19, 0.29, head);
+  if (Math.random() < 0.25) {
+    p.eyes.forEach(e => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.008, 6, 18), mat(0x111111, true));
+      ring.position.set(e.position.x, e.position.y, 0.29);
+      head.add(ring);
+    });
+  }
+  box(0.2, 0.09, 0.03, 0xf2efe6, 0, 1.45, 0.18, p.body);
+  box(0.64, 0.07, 0.36, 0x1a1410, 0, 0.77, 0, p.body);
+  if (Math.random() < 0.35) box(0.14, 0.3, 0.26, 0x5b3a29, 0, -0.85, 0, p.arms[1]);
+  p.arms.forEach((a, i) => ball(0.04, skin, i ? -0.09 : 0.09, anomaly === 'arms' ? -1.33 : -0.66, 0.05, a));
+  if (anomaly !== 'tall') p.g.scale.setScalar(0.93 + Math.random() * 0.12);
+  upgrade(p.g, 'cloth', anomaly !== 'float');
+  const shadow = p.g.children[1];
+  shadow.material.map = blob;
+  shadow.material.opacity = 0.9;
+  return p;
+};
+// ---------- Kimlik ve zorluk ----------
+Object.assign(TELLS, {
+  id: 'Kimliğinde imkânsız bir doğum yılı',
+  noblink: 'Hiç göz kırpmıyor',
+  smile: 'Ara sıra ağzı kulaklarına varıyor'
+});
+const FIRST = ['Ayşe', 'Mehmet', 'Elif', 'Can', 'Zeynep', 'Emre', 'Derya', 'Kerem'];
+const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Çelik', 'Şahin', 'Aydın'];
+spawn = function () {
+  const anomaly = Math.random() < Math.min(0.32 + S.day * 0.06, 0.62) ? pick(Object.keys(TELLS)) : null;
+  const p = makePerson(anomaly);
+  const s = pick(shelves);
+  const year = anomaly === 'id' ? pick([1823, 1871, 2031, 2044]) : 1950 + Math.floor(Math.random() * 57);
+  Object.assign(p, {
+    anomaly, shelf: s, state: 'shop', wait: 0,
+    path: [[2, 8], [2, s.z + 1.5], [s.x, s.z + 1.5]],
+    patience: Math.max(12, 25 - S.day * 2) + S.up.radio * 7,
+    line: anomaly === 'voice' ? pick(WEIRD) : pick(NORMAL),
+    card: pick(FIRST) + ' ' + pick(LAST) + ', doğum yılı ' + year
+  });
+  p.g.position.set(0, 0, 9.4);
+  people.push(p);
+  S.spawned++;
+  beep(660, 0.15);
+};
+const idBtn = document.createElement('button');
+idBtn.textContent = 'Kimlik iste (sabır azalır)';
+$('counter').appendChild(idBtn);
+idBtn.onclick = () => {
+  const p = queue[0];
+  if (!running || !p) return;
+  p.wait += 3;
+  toast('🪪 ' + p.card);
+};
+const faceUpdate = update;
+update = function (dt, t) {
+  faceUpdate(dt, t);
+  people.forEach(p => {
+    const blink = p.anomaly !== 'noblink' && (t + p.seed) % 3 < 0.13;
+    p.eyes.forEach(e => (e.scale.y = blink ? 0.1 : 1));
+    p.mouth.scale.x = p.anomaly === 'smile' && (t + p.seed) % 5 < 1.2 ? 3 : 1;
+  });
+};
+screen('<h1>Gece Marketi</h1><p>Bazı müşteriler insan değil. Kamerayı ve kimliği kullan.</p><ul>' + Object.values(TELLS).map(x => '<li>' + x + '</li>').join('') + '</ul><p>Yürü: joystick. Bak: sürükle. Raf, sigorta, kedi, kir ve cam: dokun.</p><br>', 'Marketi aç', () => startDay());
+</script>
 </body>
 </html>
