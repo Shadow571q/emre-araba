@@ -576,7 +576,7 @@ startDay = function () {
   baseStart();
   S.cams = 2 + S.up.cam;
   cctv = 0;
-  outageIn = S.day > 1 ? 15 + Math.random() * 25 : Infinity;
+  outageIn = 20 + Math.random() * 30;
   power(true);
 };
 const baseSpawn = spawn;
@@ -612,7 +612,7 @@ renderer.render = function (sc, cam) {
   draw(sc, cam);
   frame.style.display = cctv > 0 && running ? 'block' : 'none';
   if (cctv <= 0 || !running) return;
-  const w = Math.min(190, innerWidth * 0.46), h = w / 1.1, top = 92;
+  const w = Math.min(190, innerWidth * 0.46), h = w / 1.1, top = Math.round(innerHeight * 0.5);
   Object.assign(frame.style, { left: innerWidth - w - 8 + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
   const hidden = queue[0] && queue[0].anomaly === 'camera' ? queue[0].head : null;
   if (hidden) hidden.visible = false;
@@ -632,7 +632,9 @@ canvas.addEventListener('pointerup', e => {
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
   if (!ray.intersectObject(fuse).length) return;
-  if (Math.hypot(player.x - 9.8, player.z + 3) > 4.5) return toast('Sigortaya yaklaş.');
+  if (Math.hypot(player.x - fuse.position.x, player.z - fuse.position.z) > 4.5) return toast('Sigortaya yaklaş.');
+  if (++S.fix < 3) return toast('Kablo bağlanıyor ' + S.fix + '/3');
+  S.fix = 0;
   power(true);
   toast('Elektrik geri geldi.');
   beep(440, 0.3);
@@ -645,7 +647,7 @@ update = function (dt, t) {
   if (outageIn <= 0) {
     outageIn = Infinity;
     power(false);
-    toast('Elektrik gitti! Sağ duvardaki sigortaya dokun.');
+    toast('Elektrik gitti! Kapıdan dışarı çık, elektrik kutusuna 3 kez dokun.');
     beep(70, 0.9);
   }
   if (dark) S.san -= dt * 0.8;
@@ -1302,6 +1304,483 @@ update = function (dt, t) {
   });
 };
 screen('<h1>Gece Marketi</h1><p>Bazı müşteriler insan değil. Kamerayı ve kimliği kullan.</p><ul>' + Object.values(TELLS).map(x => '<li>' + x + '</li>').join('') + '</ul><p>Yürü: joystick. Bak: sürükle. Raf, sigorta, kedi, kir ve cam: dokun.</p><br>', 'Marketi aç', () => startDay());
+</script>
+<script>
+// ========== 8. PARÇA: Dış alan, saldırılar, silahlar, Gözcü ==========
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+function add(geo, material, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+const cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14);
+const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const orb = r => new THREE.SphereGeometry(r, 14, 10);
+// ---------- Dışarısı ----------
+scene.children.find(o => o.position.z === 10.1).visible = false;
+add(cube(20, 0.1, 6), std(0x2a2e33, { ...textures('plaster') }), 0, -0.06, 13);
+add(cyl(0.08, 0.1, 4), std(0x333940), -5, 2, 13.5);
+add(orb(0.25), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }), -5, 4.1, 13.5);
+const street = new THREE.PointLight(0xffd9a0, 0.8, 16);
+street.position.set(-4, 3.8, 12.5);
+scene.add(street);
+fuse.position.set(4.5, 1.5, 10.18);
+fuse.rotation.y = Math.PI / 2;
+fuseLed.position.set(4.5, 1.75, 10.28);
+const inside = blocked;
+blocked = (x, z) => z <= 9.5 ? inside(x, z) : z < 10.5 ? Math.abs(x) > 1.2 : Math.abs(x) > 9 || z > 15;
+// ---------- Gerçekçi ürünler ve müşteriler ----------
+shelves.forEach((s, i) => {
+  const shape = [cube(0.55, 0.3, 0.35), cyl(0.09, 0.16, 0.45), orb(0.19), cyl(0.08, 0.14, 0.48), cube(0.34, 0.46, 0.18), cyl(0.18, 0.18, 0.38)][i];
+  s.items.forEach(m => { m.geometry = shape; m.castShadow = true; });
+});
+const boxPerson = makePerson;
+makePerson = function (anomaly) {
+  const p = boxPerson(anomaly);
+  p.legs.forEach(l => (l.children[0].geometry = cyl(0.12, 0.09, 0.75)));
+  p.arms.forEach(a => (a.children[0].geometry = cyl(0.09, 0.065, anomaly === 'arms' ? 1.35 : 0.68)));
+  const torso = p.body.children.find(m => m.isMesh && m.geometry.parameters.width === 0.62);
+  torso.geometry = cyl(0.33, 0.25, 0.76);
+  torso.scale.z = 0.62;
+  add(cyl(0.09, 0.1, 0.16), p.head.children[0].material, 0, 1.55, 0, p.body).castShadow = anomaly !== 'float';
+  return p;
+};
+// ---------- Silahlar ----------
+function makeBat() {
+  const g = new THREE.Group();
+  add(cyl(0.07, 0.03, 0.8), std(0xa8743f, { ...textures('wood') }), 0, 0, 0, g);
+  return g;
+}
+function makeGun() {
+  const g = new THREE.Group(), metal = std(0x22262c, { metalness: 0.7, roughness: 0.35 });
+  add(cube(0.09, 0.11, 0.42), metal, 0, 0, 0, g);
+  add(cube(0.08, 0.2, 0.1), metal, 0, -0.13, 0.13, g);
+  return g;
+}
+const bat = makeBat();
+bat.position.set(9.75, 1.45, 5.8);
+bat.rotation.x = Math.PI / 2;
+const gun = makeGun();
+gun.position.set(9.75, 1.5, 6.5);
+add(cube(0.14, 0.06, 1.7), std(0x5b3a29), 9.83, 1.33, 6.15);
+scene.add(bat, gun);
+let weapon = null, held = null, ammo = 6, foes = [], raidIn = 35;
+const attackBtn = document.createElement('button');
+attackBtn.className = 'bad';
+attackBtn.style.cssText = 'position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);width:96px;height:96px;border-radius:50%;display:none';
+const arrow = document.createElement('div');
+arrow.textContent = '▲';
+arrow.style.cssText = 'position:fixed;left:calc(50% - 30px);top:38%;width:60px;text-align:center;font-size:56px;color:#ffd978;pointer-events:none;display:none';
+document.body.insertBefore(attackBtn, $('toast'));
+document.body.insertBefore(arrow, $('toast'));
+function equip(type) {
+  if (held) camera.remove(held);
+  weapon = type;
+  bat.visible = type !== 'bat';
+  gun.visible = type !== 'gun';
+  if (!type) return (held = null);
+  held = type === 'bat' ? makeBat() : makeGun();
+  held.position.set(0.22, -0.25, -0.6);
+  if (type === 'bat') held.rotation.x = -0.6;
+  held.traverse(m => m.layers.set(1));
+  camera.add(held);
+}
+// ---------- Fanus, Toz Feneri, acil durum butonu ----------
+add(cyl(0.3, 0.35, 0.9), std(0x3d444d, { metalness: 0.5 }), 9.3, 0.45, 2.2);
+const dome = add(cyl(0.32, 0.32, 0.8), std(0xbfe8ff, { transparent: true, opacity: 0.25, roughness: 0.05 }), 9.3, 1.32, 2.2);
+const lantern = new THREE.Group();
+lantern.position.set(9.3, 1.25, 2.2);
+add(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: 0x55fff0 }), 0, 0, 0, lantern);
+[0, 1.57].forEach(r => (add(new THREE.TorusGeometry(0.22, 0.025, 8, 24), std(0x8892a0, { metalness: 0.8 }), 0, 0, 0, lantern).rotation.y = r));
+scene.add(lantern);
+const alarm = add(orb(0.2), new THREE.MeshBasicMaterial({ color: 0xff2222 }), 9.82, 1.7, 3.6);
+let boss = null, open = false, armed = false, beamIn = 3, bossIn = Infinity, beamLife = 0;
+const beam = add(cyl(0.07, 0.07, 1), new THREE.MeshBasicMaterial({ color: 0x66ff33 }), 0, 0, 0);
+beam.geometry.rotateX(Math.PI / 2);
+beam.visible = false;
+let dust = [];
+function burst(pos, color, n) {
+  const geo = cube(0.07, 0.07, 0.07), m = new THREE.MeshBasicMaterial({ color });
+  for (let i = 0; i < n; i++) {
+    const d = add(geo, m, pos.x + Math.random() - 0.5, pos.y + Math.random() * 1.4 - 0.7, pos.z + Math.random() - 0.5);
+    d.v = new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(3);
+    d.life = 1 + Math.random();
+    dust.push(d);
+  }
+}
+function summon() {
+  boss = new THREE.Group();
+  const hide = std(0x1b0f26, { roughness: 0.8, ...textures('skin') });
+  add(new THREE.IcosahedronGeometry(0.75, 1), hide, 0, 0, 0, boss);
+  add(orb(0.33), new THREE.MeshBasicMaterial({ color: 0x66ff33 }), 0, 0.05, 0.62, boss);
+  add(orb(0.1), new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0.05, 0.94, boss);
+  boss.tails = [-0.45, -0.2, 0.2, 0.45].map(x => add(cyl(0.11, 0.01, 1.3), hide, x, -1.1, 0, boss));
+  boss.position.set(1.8, 2.6, 7.5);
+  boss.time = 45;
+  scene.add(boss);
+  beep(55, 1.4);
+  flash();
+  toast('GÖZCÜ geldi! Arkandaki fanusa dokun!');
+}
+function calm() {
+  if (boss) scene.remove(boss);
+  boss = null;
+  open = armed = false;
+  beam.visible = false;
+  dome.position.y = 1.32;
+  lantern.visible = true;
+}
+// ---------- Dokunma ve saldırı ----------
+canvas.addEventListener('pointerup', e => {
+  if (!running || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+  const hit = o => { const h = ray.intersectObject(o, true)[0]; return h && h.distance < 5; };
+  const near = o => ray.ray.distanceToPoint(o.position) < 0.35 && ray.ray.origin.distanceTo(o.position) < 5;
+  if (near(bat)) equip(weapon === 'bat' ? null : 'bat');
+  else if (near(gun)) equip(weapon === 'gun' ? null : 'gun');
+  else if (weapon && near({ position: new THREE.Vector3(9.8, 1.35, 6.15) })) equip(null);
+  else if (hit(alarm)) {
+    if (!boss) return toast('Şu an acil durum yok.');
+    open = true;
+    beep(1000, 0.5);
+    toast('Fanus açıldı! Eldivene dokun.');
+  } else if (boss && !armed && near(lantern)) {
+    if (!open) { open = true; beep(1000, 0.5); return toast('Fanus açıldı! Eldivene dokun.'); }
+    armed = true;
+    lantern.visible = false;
+    toast('Eldiven elinde. ÇALIŞTIR’a bas!');
+  }
+});
+attackBtn.onclick = () => {
+  if (!running) return;
+  if (armed && boss) {
+    burst(boss.position, 0xb9a58a, 180);
+    calm();
+    S.money += 150;
+    toast('Gözcü toza dönüştü! +150 ₺');
+    return beep(220, 1);
+  }
+  if (!weapon) return;
+  if (weapon === 'gun') {
+    if (ammo <= 0) return toast('Mermi bitti.');
+    ammo--;
+    beep(130, 0.2);
+  } else beep(200, 0.08);
+  held.position.z = -0.95;
+  setTimeout(() => held && (held.position.z = -0.6), 120);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const target = foes.find(f => {
+    const dx = f.g.position.x - player.x, dz = f.g.position.z - player.z, d = Math.hypot(dx, dz);
+    return d < (weapon === 'gun' ? 18 : 2.8) && (dx * fx + dz * fz) / d > (weapon === 'gun' ? 0.95 : 0.65);
+  });
+  if (!target) return;
+  target.hp -= weapon === 'gun' ? 2 : 1;
+  burst(new THREE.Vector3(target.g.position.x, 1.3, target.g.position.z), 0x550000, 12);
+  if (target.hp > 0) return;
+  scene.remove(target.g);
+  foes.splice(foes.indexOf(target), 1);
+  S.money += 25;
+  toast('Saldırgan yok edildi. +25 ₺');
+};
+// ---------- Küçük panel ----------
+Object.assign($('counter').style, { top: 'calc(env(safe-area-inset-top,0px) + 88px)', bottom: 'auto', right: '8px', width: 'min(42vw, 210px)', padding: '7px' });
+$('counter').querySelectorAll('button').forEach(b => Object.assign(b.style, { padding: '6px', fontSize: '12px', marginTop: '4px' }));
+$('say').style.fontSize = '12px';
+$('toast').style.top = '64%';
+// ---------- Ara sıra korku olayları ----------
+let scareIn = 30, scareLeft = 0, undo = null;
+const ghost = new THREE.Group();
+add(cyl(0.2, 0.35, 1.9), std(0x050407), 0, 0.95, 0, ghost);
+add(orb(0.26), std(0x050407), 0, 2.1, 0, ghost);
+[-0.09, 0.09].forEach(x => add(orb(0.035), new THREE.MeshBasicMaterial({ color: 0xffffff }), x, 2.14, 0.24, ghost));
+ghost.visible = false;
+scene.add(ghost);
+function glimpse(q) {
+  const old = q.eyes.map(e => e.material);
+  const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  q.eyes.forEach(e => { e.material = black; e.scale.setScalar(2.2); });
+  q.mouth.scale.set(2.3, 8, 1);
+  q.head.rotation.z = 0.4;
+  return () => {
+    q.eyes.forEach((e, i) => { e.material = old[i]; e.scale.setScalar(1); });
+    q.mouth.scale.set(1, 1, 1);
+    q.head.rotation.z = 0;
+  };
+}
+function horror(dt) {
+  if (scareLeft > 0) {
+    scareLeft -= dt;
+    if (undo === 'flicker' && !dark) lamps.forEach(l => (l.visible = scareLeft <= 0 || Math.random() > 0.5));
+    if (scareLeft <= 0) {
+      if (typeof undo === 'function') undo();
+      undo = null;
+      ghost.visible = false;
+    }
+    return;
+  }
+  if ((scareIn -= dt) > 0 || boss || foes.length) return;
+  scareIn = 35 + Math.random() * 40;
+  scareLeft = 1.3;
+  beep(48, 1.1);
+  const q = queue[0];
+  if (q && q.anomaly && !q.path.length) undo = glimpse(q);
+  else {
+    const kind = pick(['ghost', 'flicker', 'fall', 'whisper']);
+    if (kind === 'ghost') {
+      ghost.position.set(2.5, 0, -8);
+      ghost.lookAt(player.x, 0, player.z);
+      ghost.visible = true;
+    } else if (kind === 'flicker') undo = 'flicker';
+    else if (kind === 'fall') {
+      const s = pick(shelves);
+      burst(new THREE.Vector3(s.x, 1.4, s.z + 0.7), s.goods.color, 14);
+    } else toast('Arkandan biri adını fısıldadı…');
+  }
+}
+// ---------- Güncelleme ----------
+const worldUpdate = update;
+update = function (dt, t) {
+  if ((raidIn -= dt) <= 0 && !boss && !foes.length) {
+    raidIn = 70 + Math.random() * 40;
+    const p = makePerson('arms');
+    p.g.traverse(m => m.isMesh && (m.material = std(0x0b090c, { roughness: 0.9 })));
+    p.eyes.forEach(e => (e.material = new THREE.MeshBasicMaterial({ color: 0xff0000 })));
+    p.g.position.set(0, 0, 13);
+    p.g.children[1].visible = false;
+    foes.push({ g: p.g, p, hp: 2, bite: 0 });
+    beep(80, 1);
+    toast('SALDIRI!');
+  }
+  foes.forEach(f => {
+    const pos = f.g.position;
+    let goal = [player.x, player.z], chase = false;
+    if (pos.z > 8.6 && player.z < 9.5) goal = [0, 8.4];
+    else if (player.z >= 9.5 && pos.z < 10.4) goal = [0, 10.6];
+    else if (player.x > 6.9 && pos.x < 6.9) goal = pos.z < 6.4 ? [Math.min(pos.x, 4.6), 6.8] : [7.4, 6.8];
+    else chase = true;
+    const dx = goal[0] - pos.x, dz = goal[1] - pos.z, d = Math.hypot(dx, dz) || 1;
+    const close = chase && d <= 1.2;
+    f.g.rotation.y = Math.atan2(dx, dz);
+    f.bite -= dt;
+    if (!close) {
+      const step = Math.min(d, dt * 1.7);
+      pos.x += (dx / d) * step;
+      pos.z += (dz / d) * step;
+    } else if (f.bite <= 0) { f.bite = 1.5; S.san -= 10; flash(); beep(60, 0.3); }
+    f.p.legs.forEach((l, i) => (l.rotation.x = close ? 0 : Math.sin(t * 9 + i * Math.PI) * 0.6));
+    f.p.arms.forEach(a => (a.rotation.x = -1.3 + (close ? Math.sin(t * 12) * 0.5 : 0)));
+    f.p.head.rotation.z = Math.sin(t * 23) * 0.25;
+  });
+  if ((bossIn -= dt) <= 0) { bossIn = Infinity; summon(); }
+  if (boss) {
+    boss.position.y = 2.6 + Math.sin(t * 2) * 0.2;
+    boss.lookAt(player.x, 1.7, player.z);
+    boss.tails.forEach((a, i) => (a.rotation.x = Math.sin(t * 5 + i) * 0.4));
+    if (open) dome.position.y = Math.min(2.6, dome.position.y + dt * 2);
+    if ((beamIn -= dt) <= 0) {
+      beamIn = 2.5;
+      const s = pick(shelves), to = new THREE.Vector3(s.x, 1, s.z);
+      beam.position.copy(boss.position).add(to).multiplyScalar(0.5);
+      beam.scale.z = boss.position.distanceTo(to);
+      beam.lookAt(to);
+      beamLife = 0.4;
+      s.stock = Math.max(0, s.stock - 4);
+      showStock(s);
+      burst(to, 0xff8a1a, 35);
+      S.rep -= 2;
+      beep(300, 0.3);
+    }
+    if ((boss.time -= dt) <= 0) { S.san -= 35; calm(); toast('Gözcü marketi dağıtıp gitti.'); }
+  }
+  beam.visible = !!boss && (beamLife -= dt) > 0;
+  dust = dust.filter(d => {
+    d.v.y -= dt * 4;
+    d.position.addScaledVector(d.v, dt);
+    if (d.position.y < 0.04) d.position.y = 0.04;
+    if ((d.life -= dt) > 0) return true;
+    scene.remove(d);
+    return false;
+  });
+  worldUpdate(dt, t);
+  horror(dt);
+  // Yön oku ve saldırı düğmesi
+  const goal = boss && !armed ? lantern.position : null;
+  arrow.style.display = goal ? 'block' : 'none';
+  if (goal) {
+    const dx = goal.x - player.x, dz = goal.z - player.z;
+    const angle = Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) - dz * Math.cos(yaw));
+    arrow.style.transform = 'rotate(' + angle + 'rad)';
+  }
+  attackBtn.style.display = weapon || armed ? 'block' : 'none';
+  attackBtn.textContent = armed ? 'ÇALIŞTIR' : weapon === 'gun' ? 'Ateş (' + ammo + ')' : 'Vur';
+};
+const calmStart = startDay;
+startDay = function () {
+  foes.forEach(f => scene.remove(f.g));
+  foes = [];
+  calm();
+  equip(null);
+  ammo = 6;
+  calmStart();
+  S.fix = 0;
+  raidIn = 45 + Math.random() * 35;
+  bossIn = S.day % 3 === 0 ? 20 : Infinity;
+};
+const closeDay = endDay;
+endDay = () => { if (!boss && !foes.length) closeDay(); };
+</script>
+<script>
+// ========== 9. PARÇA: Silah animasyonları ==========
+let swingStart = -9999, drawStart = 0, flashMesh = null;
+equip = function (type) {
+  if (held) camera.remove(held);
+  held = null;
+  weapon = type;
+  bat.visible = type !== 'bat';
+  gun.visible = type !== 'gun';
+  hands[1].visible = !type;
+  swingStart = -9999;
+  if (!type) return;
+  held = new THREE.Group();
+  const skin = std(0xd9a066), sleeve = std(0x2f6f5a);
+  if (type === 'bat') {
+    // Dönme noktası kabzada: sopa elden savrulur
+    makeBat().children.forEach(m => { m.position.y = 0.3; held.add(m); });
+    add(orb(0.065), skin, 0, 0, 0, held);
+    add(cube(0.09, 0.09, 0.3), sleeve, 0, -0.04, 0.17, held);
+  } else {
+    held.add(makeGun());
+    add(orb(0.062), skin, 0, -0.14, 0.14, held);
+    add(cube(0.09, 0.09, 0.3), sleeve, 0, -0.18, 0.31, held);
+    flashMesh = add(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xffd34d }), 0, 0.01, -0.28, held);
+    flashMesh.visible = false;
+  }
+  held.traverse(m => m.layers.set(1));
+  camera.add(held);
+  drawStart = performance.now();
+  beep(type === 'bat' ? 240 : 320, 0.06);
+};
+const ease = k => k * k * (3 - 2 * k);
+// Anahtar kareler arasında yumuşak geçiş
+function pose(frames, k) {
+  let i = 1;
+  while (i < frames.length - 1 && k > frames[i][0]) i++;
+  const a = frames[i - 1], b = frames[i];
+  const m = ease(Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0]))));
+  return a.map((v, j) => v + (b[j] - v) * m);
+}
+// zaman, x, y, z, dönüşX, dönüşY, dönüşZ
+const BAT = [
+  [0, 0.27, -0.3, -0.62, -0.35, 0, -0.35],
+  [0.25, 0.4, -0.2, -0.55, 0.35, -0.3, -0.85],
+  [0.55, -0.08, -0.3, -0.7, -1.45, 0.35, 0.95],
+  [0.68, -0.14, -0.36, -0.68, -1.6, 0.4, 1.1],
+  [1, 0.27, -0.3, -0.62, -0.35, 0, -0.35]
+];
+const GUN = [
+  [0, 0.2, -0.21, -0.55, 0, 0.04, 0],
+  [0.15, 0.2, -0.17, -0.44, 0.42, 0.04, 0.05],
+  [0.5, 0.2, -0.22, -0.52, 0.08, 0.04, 0],
+  [1, 0.2, -0.21, -0.55, 0, 0.04, 0]
+];
+const duration = () => (weapon === 'gun' ? 320 : 430);
+const animDraw = renderer.render;
+renderer.render = function (sc, cam) {
+  if (held) {
+    const now = performance.now();
+    const k = Math.min(1, (now - swingStart) / duration());
+    const p = pose(weapon === 'gun' ? GUN : BAT, k);
+    const lift = 1 - ease(Math.min(1, (now - drawStart) / 260));
+    const sway = Math.sin(walkPhase) * walkAmount;
+    held.position.set(p[1] + sway * 0.015, p[2] - lift * 0.35 + Math.abs(sway) * 0.012, p[3]);
+    held.rotation.set(p[4] - lift * 0.8, p[5], p[6]);
+    if (weapon === 'gun') flashMesh.visible = now - swingStart < 70;
+  }
+  animDraw(sc, cam);
+};
+const strike = attackBtn.onclick;
+attackBtn.onclick = () => {
+  if (!running) return;
+  if (armed && boss) return strike();
+  if (!weapon || performance.now() - swingStart < duration()) return;
+  const before = ammo;
+  strike();
+  if (weapon === 'bat' || ammo < before) swingStart = performance.now();
+};
+</script>
+<script>
+// ========== 10. PARÇA: Acil durum ve Toz Eldiveni ==========
+const banner = document.createElement('div');
+banner.textContent = '⚠ ACİL DURUM ⚠';
+banner.style.cssText = 'position:fixed;left:50%;top:29%;transform:translateX(-50%);white-space:nowrap;background:var(--bad);color:#fff;font-weight:900;font-size:26px;padding:10px 18px;border-radius:8px;border:3px solid #fff;pointer-events:none;display:none';
+document.body.insertBefore(banner, $('toast'));
+// Kendi tasarımımız: turkuaz iş eldiveni, sırtında tek altıgen kristal
+function makeGlove() {
+  const g = new THREE.Group();
+  const cloth = std(0x12565c, { roughness: 0.8 }), dark = std(0x2b3036, { metalness: 0.6 });
+  add(cyl(0.085, 0.095, 0.14), dark, 0, -0.14, 0, g);
+  add(cube(0.17, 0.17, 0.09), cloth, 0, 0, 0, g);
+  [-0.063, -0.021, 0.021, 0.063].forEach(x => add(cube(0.035, 0.13, 0.055), cloth, x, 0.14, 0, g));
+  add(cube(0.045, 0.11, 0.055), cloth, -0.11, 0.02, 0, g).rotation.z = 0.7;
+  add(cyl(0.055, 0.055, 0.03).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55fff0 }), 0, 0, 0.06, g);
+  return g;
+}
+lantern.children.slice().forEach(c => lantern.remove(c));
+const caseGlove = makeGlove();
+caseGlove.rotation.y = -Math.PI / 2;
+lantern.add(caseGlove);
+let worn = null, cast = 0;
+function takeOff() {
+  if (!worn) return;
+  camera.remove(worn);
+  worn = null;
+  hands[1].visible = !weapon;
+}
+const bigSummon = summon;
+summon = function () {
+  bigSummon();
+  boss.scale.setScalar(1.5);
+};
+const useButton = attackBtn.onclick;
+attackBtn.onclick = () => {
+  if (!running) return;
+  if (!armed || !boss) return useButton();
+  if (cast > 0) return;
+  cast = 0.7;
+  beamIn = 9;
+  boss.time = 9;
+  beep(220, 1);
+};
+const gloveUpdate = update;
+update = function (dt, t) {
+  gloveUpdate(dt, t);
+  if (armed && !worn) {
+    equip(null);
+    worn = makeGlove();
+    worn.position.set(0.2, -0.22, -0.55);
+    worn.traverse(m => m.layers.set(1));
+    camera.add(worn);
+    hands[1].visible = false;
+  }
+  if (!armed) { cast = 0; takeOff(); }
+  banner.style.display = boss ? 'block' : 'none';
+  banner.style.opacity = 0.7 + Math.sin(t * 8) * 0.3;
+  if (cast <= 0 || !boss || !worn) return;
+  cast -= dt;
+  const k = Math.min(1, 1 - cast / 0.7);
+  worn.position.set(0.2 * (1 - k), -0.22 + k * 0.14, -0.55);
+  worn.rotation.z = Math.sin(k * Math.PI) * 0.6;
+  boss.scale.setScalar(1.5 * (1 - k * 0.7));
+  if (cast > 0) return;
+  burst(boss.position, 0xb9a58a, 220);
+  calm();
+  flash();
+  S.money += 150;
+  toast('Gözcü toza dönüştü! +150 ₺');
+};
 </script>
 </body>
 </html>
